@@ -1,0 +1,1 @@
+package com.learningnote.repository; import com.learningnote.domain.*; import org.springframework.data.jpa.repository.JpaRepository; import java.util.*; public interface StudyPlanRepository extends JpaRepository<StudyPlan,Long>{List<StudyPlan> findByUserOrderByCreatedAtDesc(User user);}

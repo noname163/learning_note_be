@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/learning_notes}
+    username: ${DATABASE_USERNAME:learning}
+    password: ${DATABASE_PASSWORD:learning}
+  jpa: { hibernate: { ddl-auto: validate }, open-in-view: false }
+  flyway: { enabled: true }
+server: { port: ${PORT:8080} }
+app:
+  jwt-secret: ${JWT_SECRET:lkjslkdjsalkdjaslkdjlakjdlkadjlkasjdlka232}
+  jwt-expiration-hours: 168

@@ -1,0 +1,3 @@
+package com.learningnote.domain;
+import jakarta.persistence.*; import java.time.*;
+@MappedSuperclass public abstract class BaseEntity { @Id @GeneratedValue(strategy=GenerationType.IDENTITY) protected Long id; @Column(name="created_at",updatable=false) protected OffsetDateTime createdAt; @Column(name="updated_at") protected OffsetDateTime updatedAt; @PrePersist void created(){createdAt=updatedAt=OffsetDateTime.now();} @PreUpdate void updated(){updatedAt=OffsetDateTime.now();} public Long getId(){return id;} public OffsetDateTime getCreatedAt(){return createdAt;} public OffsetDateTime getUpdatedAt(){return updatedAt;} }
