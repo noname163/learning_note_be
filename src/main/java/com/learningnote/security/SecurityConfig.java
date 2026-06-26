@@ -1,64 +1,94 @@
 package com.learningnote.security;
 
-import jakarta.servlet.*;
-import jakarta.servlet.http.*;
-import org.springframework.context.annotation.*;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.stereotype.Component;
-import org.springframework.web.cors.*;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.OncePerRequestFilter;
+
 import java.io.IOException;
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
-class SecurityConfig {
+public class SecurityConfig {
     @Bean
-    SecurityFilterChain chain(HttpSecurity h, JwtFilter f) throws Exception {
-        return h.csrf(c -> c.disable()).cors(c -> {
-        }).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/**").permitAll().anyRequest().authenticated())
-                .addFilterBefore(f, UsernamePasswordAuthenticationFilter.class).build();
+    SecurityFilterChain chain(HttpSecurity http, JwtFilter jwtFilter) throws Exception {
+        return http.csrf(csrf -> csrf.disable())
+                .cors(cors -> {})
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) -> {
+                    response.setStatus(HttpStatus.UNAUTHORIZED.value());
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"message\":\"Authentication is required\"}");
+                }))
+                .authorizeHttpRequests(auth -> auth.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/logout").permitAll()
+                        .anyRequest().authenticated())
+                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .build();
     }
 
     @Bean
-    CorsConfigurationSource cors() {
-        var c = new CorsConfiguration();
-        c.addAllowedOrigin("http://localhost:5173");
-        c.addAllowedHeader("*");
-        c.addAllowedMethod("*");
-        c.setAllowCredentials(true);
-        var s = new UrlBasedCorsConfigurationSource();
-        s.registerCorsConfiguration("/**", c);
-        return s;
+    PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
+
+    @Bean
+    CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(List.of("http://localhost:5173"));
+        config.setAllowedHeaders(List.of("Content-Type", HttpHeaders.AUTHORIZATION));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowCredentials(true);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
     }
 }
 
 @Component
 class JwtFilter extends OncePerRequestFilter {
+    private static final String AUTH_COOKIE = "learning_note_auth";
     private final JwtService jwt;
 
-    JwtFilter(JwtService jwt) {
-        this.jwt = jwt;
-    }
+    JwtFilter(JwtService jwt) { this.jwt = jwt; }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest r, HttpServletResponse p, FilterChain c)
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String t = r.getHeader(HttpHeaders.AUTHORIZATION);
-        if (t != null && t.startsWith("Bearer "))
+        String token = tokenFrom(request);
+        if (token != null) {
             try {
-                long id = jwt.userId(t.substring(7));
-                var a = new UsernamePasswordAuthenticationToken(id, null, AuthorityUtils.NO_AUTHORITIES);
-                org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(a);
+                long userId = jwt.userId(token);
+                var authentication = new UsernamePasswordAuthenticationToken(userId, null, AuthorityUtils.NO_AUTHORITIES);
+                org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (Exception ignored) {
+                org.springframework.security.core.context.SecurityContextHolder.clearContext();
             }
-        c.doFilter(r, p);
+        }
+        chain.doFilter(request, response);
+    }
+
+    private String tokenFrom(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) for (Cookie cookie : cookies) if (AUTH_COOKIE.equals(cookie.getName())) return cookie.getValue();
+        String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
+        return authorization != null && authorization.startsWith("Bearer ") ? authorization.substring(7) : null;
     }
 }

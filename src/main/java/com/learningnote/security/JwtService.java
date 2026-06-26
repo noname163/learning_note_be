@@ -27,4 +27,8 @@ public class JwtService {
     public long userId(String token) {
         return Long.parseLong(Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getSubject());
     }
+
+    public long expirationSeconds() {
+        return hours * 3600;
+    }
 }

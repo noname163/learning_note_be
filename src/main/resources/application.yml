@@ -5,7 +5,9 @@ spring:
     password: ${DATABASE_PASSWORD:learning}
   jpa: { hibernate: { ddl-auto: validate }, open-in-view: false }
   flyway: { enabled: true }
-server: { port: ${PORT:8080} }
+server:
+  port: "${PORT:8080}"
 app:
   jwt-secret: ${JWT_SECRET:lkjslkdjsalkdjaslkdjlakjdlkadjlkasjdlka232}
   jwt-expiration-hours: 168
+  auth-cookie-secure: ${AUTH_COOKIE_SECURE:false}
