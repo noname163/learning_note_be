@@ -1,1 +1,28 @@
-package com.learningnote.repository; import com.learningnote.domain.*; import org.springframework.data.jpa.repository.JpaRepository; import java.util.*; public interface TopicRepository extends JpaRepository<LearningTopic,Long>{List<LearningTopic> findByUserAndDeletedFalseOrderByUpdatedAtDesc(User user); long countByUserAndDeletedFalse(User user); Optional<LearningTopic> findByIdAndUserAndDeletedFalse(Long id,User user);}
+package com.learningnote.repository;
+
+import com.learningnote.domain.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface TopicRepository extends JpaRepository<LearningTopic, Long> {
+    List<LearningTopic> findByUserAndDeletedFalseOrderByUpdatedAtDesc(User user);
+
+    long countByUserAndDeletedFalse(User user);
+
+    Optional<LearningTopic> findByIdAndUserAndDeletedFalse(Long id, User user);
+
+    @Query("""
+            select t from LearningTopic t
+            where t.user = :user
+              and t.deleted = false
+              and (:q is null or lower(t.title) like lower(concat('%', :q, '%')))
+              and (:priority is null or t.priority = :priority)
+              and (:status is null or t.status = :status)
+            """)
+    Page<LearningTopic> search(User user, String q, TopicPriority priority, TopicStatus status, Pageable pageable);
+}
