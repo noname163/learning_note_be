@@ -1,3 +1,130 @@
 package com.learningnote.service;
-import com.learningnote.domain.*; import com.learningnote.repository.*; import jakarta.transaction.Transactional; import org.springframework.stereotype.Service; import java.time.*; import java.util.*;
-@Service @Transactional public class LearningService { private final UserRepository users; private final TopicRepository topics; private final NoteRepository notes; private final QuestionRepository questions; private final SkillRepository skills; private final StudyPlanRepository plans; public LearningService(UserRepository u,TopicRepository t,NoteRepository n,QuestionRepository q,SkillRepository s,StudyPlanRepository p){users=u;topics=t;notes=n;questions=q;skills=s;plans=p;} public User user(long id){return users.findById(id).orElseThrow(()->new IllegalArgumentException("User not found"));} public List<LearningTopic> topics(long u){return topics.findByUserAndDeletedFalseOrderByUpdatedAtDesc(user(u));} public LearningTopic saveTopic(long u,String title,String description,String priority,String status,LocalDate target){var t=new LearningTopic(user(u),title);t.update(title,description,priority,status,target);return topics.save(t);} public LearningTopic updateTopic(long u,long id,String title,String d,String p,String s,LocalDate date){var t=topic(id,u);t.update(title,d,p,s,date);return t;} public void deleteTopic(long u,long id){topic(id,u).delete();} private LearningTopic topic(long id,long u){return topics.findByIdAndUserAndDeletedFalse(id,user(u)).orElseThrow(()->new IllegalArgumentException("Topic not found"));} public List<Note> notes(long u,String q,Long topic){return notes.search(user(u),q,topic);} public Note saveNote(long u,long topicId,String title,String content,String diff,String url,String summary){var n=new Note(user(u),topic(topicId,u),title);n.update(topic(topicId,u),title,content,diff,url,summary);return notes.save(n);} public Note updateNote(long u,long id,long topicId,String title,String c,String d,String url,String summary){var n=notes.findByIdAndUserAndDeletedFalse(id,user(u)).orElseThrow(()->new IllegalArgumentException("Note not found"));n.update(topic(topicId,u),title,c,d,url,summary);return n;} public void deleteNote(long u,long id){notes.findByIdAndUserAndDeletedFalse(id,user(u)).orElseThrow(()->new IllegalArgumentException("Note not found")).delete();} public List<Question> due(long u){return questions.findByUserAndNextReviewDateLessThanEqualOrderByDifficultyDescNextReviewDate(user(u),LocalDate.now());} public Question saveQuestion(long u,Long noteId,String text,String answer,String hint,String difficulty){Note n=noteId==null?null:notes.findByIdAndUserAndDeletedFalse(noteId,user(u)).orElseThrow(()->new IllegalArgumentException("Note not found"));return questions.save(new Question(user(u),n,text,answer,hint,difficulty));} public LocalDate review(long u,long id,String rating){int days=switch(rating.toUpperCase()){case "AGAIN"->0;case "HARD"->1;case "GOOD"->3;case "EASY"->7;default->throw new IllegalArgumentException("rating must be Again, Hard, Good, or Easy");};var q=questions.findByIdAndUser(id,user(u)).orElseThrow(()->new IllegalArgumentException("Question not found"));q.review(days);return q.getNextReviewDate();} public List<SkillItem> skills(long u){return skills.findByUserOrderByStatusAscNameAsc(user(u));} public SkillItem saveSkill(long u,String name,String c,String d,String l,String s,String pq,String pa,Integer confidence){var x=new SkillItem(user(u),name);x.update(name,c,d,l,s,pq,pa,confidence);return skills.save(x);} public SkillItem updateSkill(long u,long id,String name,String c,String d,String l,String s,String pq,String pa,Integer confidence){var x=skills.findByIdAndUser(id,user(u)).orElseThrow(()->new IllegalArgumentException("Skill not found"));x.update(name,c,d,l,s,pq,pa,confidence);return x;} public List<StudyPlan> plans(long u){return plans.findByUserOrderByCreatedAtDesc(user(u));} public StudyPlan savePlan(long u,String title,LocalDate start,LocalDate end,String goal,Integer mins,String status){var p=new StudyPlan(user(u),title);p.update(start,end,goal,mins,status);return plans.save(p);} public Map<String,Object> dashboard(long u){var x=user(u);return Map.of("topics",topics.countByUserAndDeletedFalse(x),"notes",notes.countByUserAndDeletedFalse(x),"dueReviews",questions.countByUserAndNextReviewDateLessThanEqual(x,LocalDate.now()),"completedSkills",skills.countByUserAndStatus(x,"DONE"),"recentNotes",notes.findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(x),"dueQuestions",due(u));} }
+
+import com.learningnote.domain.*;
+import com.learningnote.repository.*;
+import jakarta.transaction.Transactional;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+@Service
+@Transactional
+public class LearningService {
+    private final UserRepository users;
+    private final TopicRepository topics;
+    private final NoteRepository notes;
+    private final QuestionRepository questions;
+    private final SkillRepository skills;
+    private final StudyPlanRepository plans;
+
+    public LearningService(UserRepository users, TopicRepository topics, NoteRepository notes, QuestionRepository questions, SkillRepository skills, StudyPlanRepository plans) {
+        this.users = users;
+        this.topics = topics;
+        this.notes = notes;
+        this.questions = questions;
+        this.skills = skills;
+        this.plans = plans;
+    }
+
+    public User user(long id) {
+        return users.findById(id).orElseThrow(() -> new IllegalArgumentException("User not found"));
+    }
+
+    public List<LearningTopic> topics(long userId) {
+        return topics.findByUserAndDeletedFalseOrderByUpdatedAtDesc(user(userId));
+    }
+
+    private LearningTopic topic(long id, long userId) {
+        return topics.findByIdAndUserAndDeletedFalse(id, user(userId))
+                .orElseThrow(() -> new IllegalArgumentException("Topic not found"));
+    }
+
+    public List<Note> notes(long userId, String q, Long topic) {
+        return notes.search(user(userId), q, topic);
+    }
+
+    public Note saveNote(long userId, long topicId, String title, String content, String diff, String url, String summary) {
+        LearningTopic topic = topic(topicId, userId);
+        var note = new Note(user(userId), topic, title);
+        note.update(topic, title, content, diff, url, summary);
+        return notes.save(note);
+    }
+
+    public Note updateNote(long userId, long id, long topicId, String title, String content, String difficulty, String url, String summary) {
+        var note = notes.findByIdAndUserAndDeletedFalse(id, user(userId))
+                .orElseThrow(() -> new IllegalArgumentException("Note not found"));
+        note.update(topic(topicId, userId), title, content, difficulty, url, summary);
+        return note;
+    }
+
+    public void deleteNote(long userId, long id) {
+        notes.findByIdAndUserAndDeletedFalse(id, user(userId))
+                .orElseThrow(() -> new IllegalArgumentException("Note not found"))
+                .delete();
+    }
+
+    public List<Question> due(long userId) {
+        return questions.findByUserAndNextReviewDateLessThanEqualOrderByDifficultyDescNextReviewDate(user(userId), LocalDate.now());
+    }
+
+    public Question saveQuestion(long userId, Long noteId, String text, String answer, String hint, String difficulty) {
+        Note note = noteId == null ? null : notes.findByIdAndUserAndDeletedFalse(noteId, user(userId))
+                .orElseThrow(() -> new IllegalArgumentException("Note not found"));
+        return questions.save(new Question(user(userId), note, text, answer, hint, difficulty));
+    }
+
+    public LocalDate review(long userId, long id, String rating) {
+        int days = switch (rating.toUpperCase()) {
+            case "AGAIN" -> 0;
+            case "HARD" -> 1;
+            case "GOOD" -> 3;
+            case "EASY" -> 7;
+            default -> throw new IllegalArgumentException("rating must be Again, Hard, Good, or Easy");
+        };
+        var question = questions.findByIdAndUser(id, user(userId))
+                .orElseThrow(() -> new IllegalArgumentException("Question not found"));
+        question.review(days);
+        return question.getNextReviewDate();
+    }
+
+    public List<SkillItem> skills(long userId) {
+        return skills.findByUserOrderByStatusAscNameAsc(user(userId));
+    }
+
+    public SkillItem saveSkill(long userId, String name, String category, String description, String level, String status, String proofQuestion, String proofAnswer, Integer confidence) {
+        var skill = new SkillItem(user(userId), name);
+        skill.update(name, category, description, level, status, proofQuestion, proofAnswer, confidence);
+        return skills.save(skill);
+    }
+
+    public SkillItem updateSkill(long userId, long id, String name, String category, String description, String level, String status, String proofQuestion, String proofAnswer, Integer confidence) {
+        var skill = skills.findByIdAndUser(id, user(userId))
+                .orElseThrow(() -> new IllegalArgumentException("Skill not found"));
+        skill.update(name, category, description, level, status, proofQuestion, proofAnswer, confidence);
+        return skill;
+    }
+
+    public List<StudyPlan> plans(long userId) {
+        return plans.findByUserOrderByCreatedAtDesc(user(userId));
+    }
+
+    public StudyPlan savePlan(long userId, String title, LocalDate start, LocalDate end, String goal, Integer mins, String status) {
+        var plan = new StudyPlan(user(userId), title);
+        plan.update(start, end, goal, mins, status);
+        return plans.save(plan);
+    }
+
+    public Map<String, Object> dashboard(long userId) {
+        var user = user(userId);
+        return Map.of(
+                "topics", topics.countByUserAndDeletedFalse(user),
+                "notes", notes.countByUserAndDeletedFalse(user),
+                "dueReviews", questions.countByUserAndNextReviewDateLessThanEqual(user, LocalDate.now()),
+                "completedSkills", skills.countByUserAndStatus(user, "DONE"),
+                "recentNotes", notes.findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(user),
+                "dueQuestions", due(userId)
+        );
+    }
+}
