@@ -4,6 +4,7 @@ import com.learningnote.domain.Note;
 import com.learningnote.domain.NoteDifficulty;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record NoteResponse(
         Long id,
@@ -15,6 +16,7 @@ public record NoteResponse(
         String summary,
         NoteDifficulty difficulty,
         String sourceUrl,
+        List<TagResponse> tags,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         boolean isDeleted
@@ -30,6 +32,7 @@ public record NoteResponse(
                 note.getSummary(),
                 note.getDifficulty(),
                 note.getSourceUrl(),
+                note.getTags().stream().map(TagResponse::from).toList(),
                 note.getCreatedAt(),
                 note.getUpdatedAt(),
                 note.isDeleted()

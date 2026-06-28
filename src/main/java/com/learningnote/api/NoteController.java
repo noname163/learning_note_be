@@ -2,6 +2,7 @@ package com.learningnote.api;
 
 import com.learningnote.api.dto.NoteRequest;
 import com.learningnote.api.dto.NoteResponse;
+import com.learningnote.api.dto.NoteTagRequest;
 import com.learningnote.domain.NoteDifficulty;
 import com.learningnote.service.NoteService;
 import jakarta.validation.Valid;
@@ -25,10 +26,11 @@ public class NoteController {
     Page<NoteResponse> search(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) Long topicId,
+            @RequestParam(required = false) Long tagId,
             @RequestParam(required = false) NoteDifficulty difficulty,
             @PageableDefault(size = 10, sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        return service.search(q, topicId, difficulty, pageable);
+        return service.search(q, topicId, tagId, difficulty, pageable);
     }
 
     @GetMapping("/{id}")
@@ -51,5 +53,15 @@ public class NoteController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable long id) {
         service.delete(id);
+    }
+
+    @PostMapping("/{id}/tags")
+    NoteResponse addTags(@PathVariable long id, @RequestBody NoteTagRequest request) {
+        return service.addTags(id, request);
+    }
+
+    @DeleteMapping("/{id}/tags/{tagId}")
+    NoteResponse removeTag(@PathVariable long id, @PathVariable long tagId) {
+        return service.removeTag(id, tagId);
     }
 }

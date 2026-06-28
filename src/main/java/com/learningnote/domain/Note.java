@@ -2,6 +2,8 @@ package com.learningnote.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "notes")
@@ -33,6 +35,15 @@ public class Note extends BaseEntity {
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
 
+    @ManyToMany
+    @JoinTable(
+            name = "note_tags",
+            joinColumns = @JoinColumn(name = "note_id"),
+            inverseJoinColumns = @JoinColumn(name = "tag_id")
+    )
+    @OrderBy("name asc")
+    private Set<Tag> tags = new LinkedHashSet<>();
+
     protected Note() {}
 
     public Note(User user, LearningTopic topic, String title) {
@@ -54,6 +65,19 @@ public class Note extends BaseEntity {
         deleted = true;
     }
 
+    public void setTags(Set<Tag> tags) {
+        this.tags.clear();
+        if (tags != null) this.tags.addAll(tags);
+    }
+
+    public void addTags(Set<Tag> tags) {
+        if (tags != null) this.tags.addAll(tags);
+    }
+
+    public void removeTag(Tag tag) {
+        this.tags.remove(tag);
+    }
+
     public User getUser() { return user; }
     public LearningTopic getTopic() { return topic; }
     public String getTitle() { return title; }
@@ -62,4 +86,5 @@ public class Note extends BaseEntity {
     public String getSourceUrl() { return sourceUrl; }
     public String getSummary() { return summary; }
     public boolean isDeleted() { return deleted; }
+    public Set<Tag> getTags() { return tags; }
 }
