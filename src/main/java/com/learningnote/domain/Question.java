@@ -22,8 +22,16 @@ public class Question extends BaseEntity {
     private User user;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "note_id", nullable = false)
+    @JoinColumn(name = "topic_id", nullable = false)
+    private LearningTopic topic;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "note_id")
     private Note note;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reference_note_id")
+    private Note referenceNote;
 
     @Column(name = "question_text", nullable = false)
     private String questionText;
@@ -70,6 +78,17 @@ public class Question extends BaseEntity {
     @Column(name = "last_reviewed_at")
     private OffsetDateTime lastReviewedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_type", nullable = false)
+    private QuestionSourceType sourceType = QuestionSourceType.MANUAL;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "review_status", nullable = false)
+    private QuestionReviewStatus reviewStatus = QuestionReviewStatus.ACTIVE;
+
+    @Column(name = "archived_at")
+    private OffsetDateTime archivedAt;
+
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
 
@@ -77,7 +96,21 @@ public class Question extends BaseEntity {
 
     public Question(User user, Note note, String questionText, String answer) {
         this.user = user;
+        this.topic = note.getTopic();
         this.note = note;
+        this.referenceNote = note;
+        this.sourceType = QuestionSourceType.NOTE;
+        this.questionText = questionText;
+        this.answer = answer;
+    }
+
+    public Question(User user, LearningTopic topic, Note referenceNote, QuestionSourceType sourceType,
+                    String questionText, String answer) {
+        this.user = user;
+        this.topic = topic;
+        this.note = referenceNote;
+        this.referenceNote = referenceNote;
+        this.sourceType = sourceType == null ? QuestionSourceType.MANUAL : sourceType;
         this.questionText = questionText;
         this.answer = answer;
     }
@@ -109,6 +142,13 @@ public class Question extends BaseEntity {
         this.nextReviewDate = nextReviewDate == null ? LocalDate.now() : nextReviewDate;
     }
 
+    public void updateScope(LearningTopic topic, Note referenceNote, QuestionSourceType sourceType) {
+        this.topic = topic;
+        this.referenceNote = referenceNote;
+        this.note = referenceNote;
+        this.sourceType = sourceType == null ? QuestionSourceType.MANUAL : sourceType;
+    }
+
     public void review(ReviewRating rating) {
         int days = switch (rating) {
             case AGAIN -> 0;
@@ -125,8 +165,20 @@ public class Question extends BaseEntity {
         deleted = true;
     }
 
+    public void archive() {
+        reviewStatus = QuestionReviewStatus.ARCHIVED;
+        archivedAt = OffsetDateTime.now();
+    }
+
+    public void restore() {
+        reviewStatus = QuestionReviewStatus.ACTIVE;
+        archivedAt = null;
+    }
+
     public User getUser() { return user; }
+    public LearningTopic getTopic() { return topic; }
     public Note getNote() { return note; }
+    public Note getReferenceNote() { return referenceNote; }
     public String getQuestionText() { return questionText; }
     public String getAnswer() { return answer; }
     public QuestionType getQuestionType() { return questionType; }
@@ -142,5 +194,8 @@ public class Question extends BaseEntity {
     public LocalDate getNextReviewDate() { return nextReviewDate; }
     public int getReviewCount() { return reviewCount; }
     public OffsetDateTime getLastReviewedAt() { return lastReviewedAt; }
+    public QuestionSourceType getSourceType() { return sourceType; }
+    public QuestionReviewStatus getReviewStatus() { return reviewStatus; }
+    public OffsetDateTime getArchivedAt() { return archivedAt; }
     public boolean isDeleted() { return deleted; }
 }

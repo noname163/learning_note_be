@@ -1,20 +1,25 @@
 package com.learningnote.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learningnote.api.ResourceNotFoundException;
 import com.learningnote.api.dto.QuestionRequest;
 import com.learningnote.api.dto.QuestionResponse;
 import com.learningnote.api.dto.QuestionReviewRequest;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learningnote.domain.LearningTopic;
 import com.learningnote.domain.Note;
 import com.learningnote.domain.Question;
+import com.learningnote.domain.QuestionDifficulty;
 import com.learningnote.domain.QuestionReviewLog;
+import com.learningnote.domain.QuestionReviewStatus;
+import com.learningnote.domain.QuestionSourceType;
 import com.learningnote.domain.QuestionType;
 import com.learningnote.domain.User;
 import com.learningnote.repository.NoteRepository;
-import com.learningnote.repository.QuestionReviewLogRepository;
 import com.learningnote.repository.QuestionRepository;
+import com.learningnote.repository.QuestionReviewLogRepository;
+import com.learningnote.repository.TopicRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -26,14 +31,17 @@ import java.util.Objects;
 @Transactional
 public class QuestionService {
     private final CurrentUserService currentUser;
+    private final TopicRepository topics;
     private final NoteRepository notes;
     private final QuestionRepository questions;
     private final QuestionReviewLogRepository reviewLogs;
     private final ObjectMapper objectMapper;
 
-    public QuestionService(CurrentUserService currentUser, NoteRepository notes, QuestionRepository questions,
-                           QuestionReviewLogRepository reviewLogs, ObjectMapper objectMapper) {
+    public QuestionService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes,
+                           QuestionRepository questions, QuestionReviewLogRepository reviewLogs,
+                           ObjectMapper objectMapper) {
         this.currentUser = currentUser;
+        this.topics = topics;
         this.notes = notes;
         this.questions = questions;
         this.reviewLogs = reviewLogs;
@@ -44,6 +52,16 @@ public class QuestionService {
         User user = currentUser.user();
         if (noteId != null) note(noteId, user);
         return questions.findActive(user, noteId).stream().map(this::response).toList();
+    }
+
+    public List<QuestionResponse> search(String keyword, Long topicId, Long referenceNoteId,
+                                         QuestionType questionType, QuestionDifficulty difficulty,
+                                         QuestionReviewStatus reviewStatus, QuestionSourceType sourceType) {
+        User user = currentUser.user();
+        if (topicId != null) topic(topicId, user);
+        if (referenceNoteId != null) note(referenceNoteId, user);
+        return questions.search(user, keyword, topicId, referenceNoteId, questionType, difficulty, reviewStatus, sourceType)
+                .stream().map(this::response).toList();
     }
 
     public List<QuestionResponse> reviewToday() {
@@ -57,26 +75,42 @@ public class QuestionService {
 
     public QuestionResponse create(QuestionRequest request) {
         User user = currentUser.user();
-        ValidatedQuestion validated = validate(request);
-        Note note = note(request.noteId(), user);
-        Question question = new Question(user, note, validated.questionText(), validated.answer());
-        apply(question, validated, request);
-        return response(questions.save(question));
+        Scope scope = resolveScope(user, request.topicId(), request.referenceNoteId(), QuestionSourceType.MANUAL);
+        return create(request, scope);
+    }
+
+    public QuestionResponse createForTopic(long topicId, QuestionRequest request) {
+        User user = currentUser.user();
+        Scope scope = resolveScope(user, topicId, null, QuestionSourceType.TOPIC);
+        return create(request, scope);
     }
 
     public QuestionResponse createForNote(long noteId, QuestionRequest request) {
-        return create(withNote(request, noteId));
+        User user = currentUser.user();
+        Note note = note(noteId, user);
+        Scope scope = new Scope(note.getTopic(), note, QuestionSourceType.NOTE);
+        return create(request, scope);
     }
 
     public QuestionResponse update(long id, QuestionRequest request) {
         User user = currentUser.user();
-        ValidatedQuestion validated = validate(request);
-        Note note = note(request.noteId(), user);
         Question question = question(id);
-        if (!question.getNote().getId().equals(note.getId())) {
-            throw new ResourceNotFoundException("Question not found");
-        }
+        ValidatedQuestion validated = validate(request);
+        Scope scope = resolveScope(user, request.topicId(), request.referenceNoteId(), question.getSourceType());
+        question.updateScope(scope.topic(), scope.referenceNote(), scope.sourceType());
         apply(question, validated, request);
+        return response(question);
+    }
+
+    public QuestionResponse archive(long id) {
+        Question question = question(id);
+        question.archive();
+        return response(question);
+    }
+
+    public QuestionResponse restore(long id) {
+        Question question = question(id);
+        question.restore();
         return response(question);
     }
 
@@ -99,9 +133,32 @@ public class QuestionService {
         question(id).delete();
     }
 
+    private QuestionResponse create(QuestionRequest request, Scope scope) {
+        ValidatedQuestion validated = validate(request);
+        Question question = new Question(currentUser.user(), scope.topic(), scope.referenceNote(), scope.sourceType(),
+                validated.questionText(), validated.answer());
+        apply(question, validated, request);
+        return response(questions.save(question));
+    }
+
+    private Scope resolveScope(User user, Long topicId, Long referenceNoteId, QuestionSourceType sourceType) {
+        if (topicId == null) throw new IllegalArgumentException("Topic is required");
+        LearningTopic topic = topic(topicId, user);
+        Note referenceNote = referenceNoteId == null ? null : note(referenceNoteId, user);
+        if (referenceNote != null && !referenceNote.getTopic().getId().equals(topic.getId())) {
+            throw new IllegalArgumentException("Reference note must belong to the selected topic");
+        }
+        return new Scope(topic, referenceNote, sourceType == null ? QuestionSourceType.MANUAL : sourceType);
+    }
+
     private Question question(long id) {
         return questions.findByIdAndUserAndDeletedFalse(id, currentUser.user())
                 .orElseThrow(() -> new ResourceNotFoundException("Question not found"));
+    }
+
+    private LearningTopic topic(long topicId, User user) {
+        return topics.findByIdAndUserAndDeletedFalse(topicId, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Topic not found"));
     }
 
     private Note note(long noteId, User user) {
@@ -128,7 +185,6 @@ public class QuestionService {
     }
 
     private ValidatedQuestion validate(QuestionRequest request) {
-        if (request.noteId() == null) throw new IllegalArgumentException("Note is required");
         if (request.questionType() == null) throw new IllegalArgumentException("Question type is required");
         if (request.difficulty() == null) throw new IllegalArgumentException("Difficulty is required");
 
@@ -147,53 +203,30 @@ public class QuestionService {
         if (options.stream().noneMatch(option -> option.equals(correctAnswer))) {
             throw new IllegalArgumentException("Correct answer must be one of the options");
         }
-        return new ValidatedQuestion(
-                QuestionType.MULTIPLE_CHOICE,
-                questionText,
-                correctAnswer,
-                options,
-                correctAnswer,
-                null,
-                List.of(),
-                null,
-                null
-        );
+        return new ValidatedQuestion(QuestionType.MULTIPLE_CHOICE, questionText, correctAnswer, options,
+                correctAnswer, null, List.of(), null, null);
     }
 
     private ValidatedQuestion validateEssay(QuestionRequest request) {
         String questionText = required(request.questionText(), "Question text is required");
         String sampleAnswer = trimToNull(request.sampleAnswer());
-        return new ValidatedQuestion(
-                QuestionType.ESSAY,
-                questionText,
-                sampleAnswer == null ? "" : sampleAnswer,
-                List.of(),
-                null,
-                sampleAnswer,
-                cleanList(request.gradingCriteria()),
-                null,
-                null
-        );
+        return new ValidatedQuestion(QuestionType.ESSAY, questionText, sampleAnswer == null ? "" : sampleAnswer,
+                List.of(), null, sampleAnswer, cleanList(request.gradingCriteria()), null, null);
     }
 
     private ValidatedQuestion validateFlashcard(QuestionRequest request) {
         String frontText = required(request.frontText(), "Front text is required");
         String backText = required(request.backText(), "Back text is required");
-        return new ValidatedQuestion(
-                QuestionType.FLASHCARD,
+        return new ValidatedQuestion(QuestionType.FLASHCARD,
                 trimToNull(request.questionText()) == null ? frontText : trimToNull(request.questionText()),
-                backText,
-                List.of(),
-                null,
-                null,
-                List.of(),
-                frontText,
-                backText
-        );
+                backText, List.of(), null, null, List.of(), frontText, backText);
     }
 
     private void validateReview(Question question, QuestionReviewRequest request) {
         if (request.rating() == null) throw new IllegalArgumentException("Rating is required");
+        if (question.getReviewStatus() != QuestionReviewStatus.ACTIVE) {
+            throw new IllegalArgumentException("Only active questions can be reviewed");
+        }
         if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE
                 && trimToNull(request.selectedAnswer()) != null
                 && question.getOptionsJson() != null
@@ -213,12 +246,6 @@ public class QuestionService {
 
     private QuestionResponse response(Question question) {
         return QuestionResponse.from(question, parseJson(question.getOptionsJson()), parseJson(question.getGradingCriteria()));
-    }
-
-    private QuestionRequest withNote(QuestionRequest request, long noteId) {
-        return new QuestionRequest(noteId, request.questionType(), request.questionText(), request.answer(), request.options(),
-                request.correctAnswer(), request.sampleAnswer(), request.explanation(), request.gradingCriteria(),
-                request.frontText(), request.backText(), request.hint(), request.difficulty(), request.nextReviewDate());
     }
 
     private List<String> cleanList(List<String> values) {
@@ -254,6 +281,8 @@ public class QuestionService {
         if (value == null || value.trim().isEmpty()) return null;
         return value.trim();
     }
+
+    private record Scope(LearningTopic topic, Note referenceNote, QuestionSourceType sourceType) {}
 
     private record ValidatedQuestion(
             QuestionType questionType,

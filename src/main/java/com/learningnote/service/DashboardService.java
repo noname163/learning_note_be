@@ -6,12 +6,14 @@ import com.learningnote.api.dto.QuestionResponse;
 import com.learningnote.api.dto.SkillCategorySummary;
 import com.learningnote.domain.NoteDifficulty;
 import com.learningnote.domain.QuestionType;
+import com.learningnote.domain.QuestionReviewStatus;
 import com.learningnote.domain.SkillStatus;
 import com.learningnote.domain.TopicStatus;
 import com.learningnote.domain.User;
 import com.learningnote.repository.NoteRepository;
 import com.learningnote.repository.QuestionRepository;
 import com.learningnote.repository.QuestionReviewLogRepository;
+import com.learningnote.repository.ReviewSessionRepository;
 import com.learningnote.repository.SkillRepository;
 import com.learningnote.repository.StudyLogRepository;
 import com.learningnote.repository.TopicRepository;
@@ -33,16 +35,19 @@ public class DashboardService {
     private final NoteRepository notes;
     private final QuestionRepository questions;
     private final QuestionReviewLogRepository reviewLogs;
+    private final ReviewSessionRepository reviewSessions;
     private final SkillRepository skills;
     private final StudyLogRepository studyLogs;
 
     public DashboardService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes,
-            QuestionRepository questions, QuestionReviewLogRepository reviewLogs, SkillRepository skills, StudyLogRepository studyLogs) {
+            QuestionRepository questions, QuestionReviewLogRepository reviewLogs, ReviewSessionRepository reviewSessions,
+            SkillRepository skills, StudyLogRepository studyLogs) {
         this.currentUser = currentUser;
         this.topics = topics;
         this.notes = notes;
         this.questions = questions;
         this.reviewLogs = reviewLogs;
+        this.reviewSessions = reviewSessions;
         this.skills = skills;
         this.studyLogs = studyLogs;
     }
@@ -59,7 +64,9 @@ public class DashboardService {
         return new DashboardSummaryResponse(
                 topics.countByUserAndDeletedFalse(user),
                 notes.countByUserAndDeletedFalse(user),
-                questions.countByUserAndDeletedFalseAndNextReviewDateLessThanEqual(user, today),
+                questions.countByUserAndDeletedFalseAndReviewStatusAndNextReviewDateLessThanEqual(user, QuestionReviewStatus.ACTIVE, today),
+                questions.countByUserAndDeletedFalseAndReviewStatus(user, QuestionReviewStatus.ACTIVE),
+                questions.countByUserAndDeletedFalseAndReviewStatus(user, QuestionReviewStatus.ARCHIVED),
                 questions.countByUserAndDeletedFalseAndQuestionType(user, QuestionType.MULTIPLE_CHOICE),
                 questions.countByUserAndDeletedFalseAndQuestionType(user, QuestionType.ESSAY),
                 questions.countByUserAndDeletedFalseAndQuestionType(user, QuestionType.FLASHCARD),
@@ -68,8 +75,12 @@ public class DashboardService {
                 skills.countByUserAndDeletedFalseAndStatus(user, SkillStatus.DONE),
                 studyLogs.sumMinutes(user, today, today),
                 studyLogs.sumMinutes(user, weekStart, today),
+                reviewSessions.countByUserAndStartedAtGreaterThanEqual(user, weekStart.atStartOfDay().atOffset(java.time.ZoneOffset.UTC)),
                 topicsByStatus(user),
                 notesByDifficulty(user),
+                questionsByType(user),
+                questionsByTopic(user),
+                reviewSessions.findFirstByUserAndFinishedAtIsNullOrderByStartedAtDesc(user).map(session -> session.getId()).orElse(null),
                 skillsByCategory(user),
                 notes.findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(user).stream().map(NoteResponse::from).toList(),
                 questions.findDueForReview(user, today).stream().limit(5).map(QuestionResponse::from).toList(),
@@ -95,6 +106,25 @@ public class DashboardService {
         }
         for (Object[] row : notes.countByDifficulty(user)) {
             result.put(((NoteDifficulty) row[0]).name(), ((Number) row[1]).longValue());
+        }
+        return result;
+    }
+
+    private Map<String, Long> questionsByType(User user) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (QuestionType type : QuestionType.values()) {
+            result.put(type.name(), 0L);
+        }
+        for (Object[] row : questions.countByType(user)) {
+            result.put(((QuestionType) row[0]).name(), ((Number) row[1]).longValue());
+        }
+        return result;
+    }
+
+    private Map<String, Long> questionsByTopic(User user) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (Object[] row : questions.countByTopic(user)) {
+            result.put((String) row[0], ((Number) row[1]).longValue());
         }
         return result;
     }

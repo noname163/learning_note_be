@@ -3,9 +3,12 @@ package com.learningnote.api;
 import com.learningnote.api.dto.TopicRequest;
 import com.learningnote.api.dto.TopicResponse;
 import com.learningnote.api.dto.PageResponse;
+import com.learningnote.api.dto.QuestionRequest;
+import com.learningnote.api.dto.QuestionResponse;
 import com.learningnote.domain.TopicPriority;
 import com.learningnote.domain.TopicStatus;
 import com.learningnote.service.TopicService;
+import com.learningnote.service.QuestionService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -17,9 +20,11 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/topics")
 public class TopicController {
     private final TopicService service;
+    private final QuestionService questionService;
 
-    public TopicController(TopicService service) {
+    public TopicController(TopicService service, QuestionService questionService) {
         this.service = service;
+        this.questionService = questionService;
     }
 
     @GetMapping
@@ -35,6 +40,17 @@ public class TopicController {
     @GetMapping("/{id}")
     TopicResponse get(@PathVariable long id) {
         return service.get(id);
+    }
+
+    @GetMapping("/{id}/questions")
+    java.util.List<QuestionResponse> questions(@PathVariable long id) {
+        return questionService.search(null, id, null, null, null, null, null);
+    }
+
+    @PostMapping("/{id}/questions")
+    @ResponseStatus(HttpStatus.CREATED)
+    QuestionResponse createQuestion(@PathVariable long id, @Valid @RequestBody QuestionRequest request) {
+        return questionService.createForTopic(id, request);
     }
 
     @PostMapping

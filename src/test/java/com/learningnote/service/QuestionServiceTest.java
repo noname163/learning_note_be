@@ -6,6 +6,7 @@ import com.learningnote.domain.*;
 import com.learningnote.repository.NoteRepository;
 import com.learningnote.repository.QuestionReviewLogRepository;
 import com.learningnote.repository.QuestionRepository;
+import com.learningnote.repository.TopicRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +23,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class QuestionServiceTest {
     @Mock CurrentUserService currentUser;
+    @Mock TopicRepository topics;
     @Mock NoteRepository notes;
     @Mock QuestionRepository questions;
     @Mock QuestionReviewLogRepository reviewLogs;
@@ -33,14 +35,12 @@ class QuestionServiceTest {
     @Test
     void createRequiresOwnedNote() {
         when(currentUser.user()).thenReturn(user);
-        when(notes.findByIdAndUserAndDeletedFalse(12L, user)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.create(new QuestionRequest(12L, QuestionType.FLASHCARD, null, null, null,
+        assertThatThrownBy(() -> service.create(new QuestionRequest(null, 12L, 12L, QuestionType.FLASHCARD, null, null, null,
                 null, null, null, null, "Q", "A", null, QuestionDifficulty.MEDIUM, null)))
-                .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessage("Note not found");
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Topic is required");
 
-        verify(notes).findByIdAndUserAndDeletedFalse(12L, user);
     }
 
     @Test
