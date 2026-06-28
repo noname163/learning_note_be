@@ -20,9 +20,9 @@ public interface TopicRepository extends JpaRepository<LearningTopic, Long> {
             select t from LearningTopic t
             where t.user = :user
               and t.deleted = false
-              and (:q is null or lower(t.title) like lower(concat('%', :q, '%')))
+              and (coalesce(trim(:keyword), '') = '' or lower(t.title) like lower(concat('%', trim(:keyword), '%')))
               and (:priority is null or t.priority = :priority)
               and (:status is null or t.status = :status)
             """)
-    Page<LearningTopic> search(User user, String q, TopicPriority priority, TopicStatus status, Pageable pageable);
+    Page<LearningTopic> search(User user, String keyword, TopicPriority priority, TopicStatus status, Pageable pageable);
 }

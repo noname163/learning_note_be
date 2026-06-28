@@ -7,12 +7,12 @@ import com.learningnote.api.dto.UserResponse;
 import com.learningnote.domain.User;
 import com.learningnote.repository.UserRepository;
 import com.learningnote.security.JwtService;
+import com.learningnote.service.CurrentUserService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,13 +24,15 @@ public class AuthController {
     private static final String AUTH_COOKIE = "learning_note_auth";
 
     private final UserRepository users;
+    private final CurrentUserService currentUser;
     private final JwtService jwt;
     private final PasswordEncoder passwordEncoder;
     private final boolean secureCookie;
 
-    AuthController(UserRepository users, JwtService jwt, PasswordEncoder passwordEncoder,
+    AuthController(UserRepository users, CurrentUserService currentUser, JwtService jwt, PasswordEncoder passwordEncoder,
                    @Value("${app.auth-cookie-secure:false}") boolean secureCookie) {
         this.users = users;
+        this.currentUser = currentUser;
         this.jwt = jwt;
         this.passwordEncoder = passwordEncoder;
         this.secureCookie = secureCookie;
@@ -62,10 +64,8 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    UserResponse me(Authentication authentication) {
-        Long userId = (Long) authentication.getPrincipal();
-        User user = users.findById(userId).orElseThrow(() -> new InvalidCredentialsException());
-        return UserResponse.from(user);
+    UserResponse me() {
+        return UserResponse.from(currentUser.user());
     }
 
     private AuthResponse startSession(User user, HttpServletResponse response) {
