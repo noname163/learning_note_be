@@ -5,7 +5,9 @@ import com.learningnote.repository.*;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Map;
 
@@ -17,15 +19,16 @@ public class LearningService {
     private final NoteRepository notes;
     private final QuestionRepository questions;
     private final SkillRepository skills;
-    private final StudyPlanRepository plans;
+    private final StudyLogRepository studyLogs;
 
-    public LearningService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes, QuestionRepository questions, SkillRepository skills, StudyPlanRepository plans) {
+    public LearningService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes,
+            QuestionRepository questions, SkillRepository skills, StudyLogRepository studyLogs) {
         this.currentUser = currentUser;
         this.topics = topics;
         this.notes = notes;
         this.questions = questions;
         this.skills = skills;
-        this.plans = plans;
+        this.studyLogs = studyLogs;
     }
 
     public List<LearningTopic> topics() {
@@ -76,23 +79,17 @@ public class LearningService {
         return question.getNextReviewDate();
     }
 
-    public List<StudyPlan> plans() {
-        return plans.findByUserOrderByCreatedAtDesc(currentUser.user());
-    }
-
-    public StudyPlan savePlan(String title, LocalDate start, LocalDate end, String goal, Integer mins, String status) {
-        var plan = new StudyPlan(currentUser.user(), title);
-        plan.update(start, end, goal, mins, status);
-        return plans.save(plan);
-    }
-
     public Map<String, Object> dashboard() {
         var user = currentUser.user();
+        LocalDate today = LocalDate.now();
+        LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         return Map.of(
                 "topics", topics.countByUserAndDeletedFalse(user),
                 "notes", notes.countByUserAndDeletedFalse(user),
-                "dueReviews", questions.countByUserAndDeletedFalseAndNextReviewDateLessThanEqual(user, LocalDate.now()),
+                "dueReviews", questions.countByUserAndDeletedFalseAndNextReviewDateLessThanEqual(user, today),
                 "completedSkills", skills.countByUserAndDeletedFalseAndStatus(user, SkillStatus.DONE),
+                "todayStudyMinutes", studyLogs.sumMinutes(user, today, today),
+                "weekStudyMinutes", studyLogs.sumMinutes(user, weekStart, today),
                 "recentNotes", notes.findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(user),
                 "dueQuestions", due()
         );
