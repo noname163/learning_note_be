@@ -34,6 +34,25 @@ public class ReviewSessionItem {
     @Column(nullable = false)
     private int position;
 
+    @Column(name = "selected_answer")
+    private String selectedAnswer;
+
+    @Column(name = "user_answer")
+    private String userAnswer;
+
+    @Column(name = "is_correct")
+    private Boolean correct;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "review_result")
+    private ReviewRating reviewResult;
+
+    @Column(name = "answered_at")
+    private java.time.OffsetDateTime answeredAt;
+
+    @Column(name = "skipped_at")
+    private java.time.OffsetDateTime skippedAt;
+
     protected ReviewSessionItem() {}
 
     public ReviewSessionItem(ReviewSession session, Question question, int position) {
@@ -42,8 +61,23 @@ public class ReviewSessionItem {
         this.position = position;
     }
 
-    public void complete() {
-        status = ReviewSessionItemStatus.COMPLETED;
+    public void answer(String selectedAnswer, String userAnswer, Boolean correct, ReviewRating reviewResult) {
+        this.status = ReviewSessionItemStatus.ANSWERED;
+        this.selectedAnswer = selectedAnswer;
+        this.userAnswer = userAnswer;
+        this.correct = correct;
+        this.reviewResult = reviewResult;
+        this.answeredAt = java.time.OffsetDateTime.now();
+        this.skippedAt = null;
+    }
+
+    public void skip() {
+        this.status = ReviewSessionItemStatus.SKIPPED;
+        this.skippedAt = java.time.OffsetDateTime.now();
+    }
+
+    public void archive() {
+        this.status = ReviewSessionItemStatus.ARCHIVED;
     }
 
     public Long getId() { return id; }
@@ -51,4 +85,10 @@ public class ReviewSessionItem {
     public Question getQuestion() { return question; }
     public ReviewSessionItemStatus getStatus() { return status; }
     public int getPosition() { return position; }
+    public String getSelectedAnswer() { return selectedAnswer; }
+    public String getUserAnswer() { return userAnswer; }
+    public Boolean getCorrect() { return correct; }
+    public ReviewRating getReviewResult() { return reviewResult; }
+    public java.time.OffsetDateTime getAnsweredAt() { return answeredAt; }
+    public java.time.OffsetDateTime getSkippedAt() { return skippedAt; }
 }

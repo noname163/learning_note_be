@@ -3,6 +3,10 @@ package com.learningnote.service;
 import com.learningnote.api.ResourceNotFoundException;
 import com.learningnote.api.dto.LearnSessionAnswerRequest;
 import com.learningnote.api.dto.LearnSessionRequest;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learningnote.api.dto.LearnSessionSummaryResponse;
 import com.learningnote.api.dto.QuestionResponse;
 import com.learningnote.api.dto.ReviewSessionResponse;
 import com.learningnote.domain.LearnMode;
@@ -12,9 +16,11 @@ import com.learningnote.domain.Question;
 import com.learningnote.domain.QuestionReviewLog;
 import com.learningnote.domain.QuestionReviewStatus;
 import com.learningnote.domain.QuestionType;
+import com.learningnote.domain.ReviewRating;
 import com.learningnote.domain.ReviewSession;
 import com.learningnote.domain.ReviewSessionItem;
 import com.learningnote.domain.ReviewSessionItemStatus;
+import com.learningnote.domain.ReviewSessionStatus;
 import com.learningnote.domain.User;
 import com.learningnote.repository.NoteRepository;
 import com.learningnote.repository.QuestionRepository;
@@ -29,9 +35,12 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -43,10 +52,12 @@ public class LearnSessionService {
     private final ReviewSessionRepository sessions;
     private final ReviewSessionItemRepository items;
     private final QuestionReviewLogRepository reviewLogs;
+    private final ObjectMapper objectMapper;
 
     public LearnSessionService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes,
                                QuestionRepository questions, ReviewSessionRepository sessions,
-                               ReviewSessionItemRepository items, QuestionReviewLogRepository reviewLogs) {
+                               ReviewSessionItemRepository items, QuestionReviewLogRepository reviewLogs,
+                               ObjectMapper objectMapper) {
         this.currentUser = currentUser;
         this.topics = topics;
         this.notes = notes;
@@ -54,6 +65,7 @@ public class LearnSessionService {
         this.sessions = sessions;
         this.items = items;
         this.reviewLogs = reviewLogs;
+        this.objectMapper = objectMapper;
     }
 
     public ReviewSessionResponse create(LearnSessionRequest request) {
@@ -67,38 +79,128 @@ public class LearnSessionService {
             items.save(new ReviewSessionItem(session, selected.get(index), index + 1));
         }
         sessions.flush();
-        return ReviewSessionResponse.from(session(user, session.getId()));
+        return response(session(user, session.getId()));
+    }
+
+    public List<ReviewSessionResponse> list() {
+        User user = currentUser.user();
+        return sessions.findByUserOrderByUpdatedAtDesc(user).stream()
+                .limit(25)
+                .map(this::response)
+                .toList();
+    }
+
+    public ReviewSessionResponse active() {
+        User user = currentUser.user();
+        return sessions.findFirstByUserAndStatusInOrderByUpdatedAtDesc(user,
+                        List.of(ReviewSessionStatus.CREATED, ReviewSessionStatus.IN_PROGRESS, ReviewSessionStatus.PAUSED))
+                .map(this::response)
+                .orElse(null);
     }
 
     public ReviewSessionResponse get(long sessionId) {
-        return ReviewSessionResponse.from(session(currentUser.user(), sessionId));
+        return response(session(currentUser.user(), sessionId));
     }
 
-    public QuestionResponse answer(long sessionId, long questionId, LearnSessionAnswerRequest request) {
+    public ReviewSessionResponse start(long sessionId) {
+        ReviewSession session = session(currentUser.user(), sessionId);
+        session.start();
+        return response(session);
+    }
+
+    public ReviewSessionResponse pause(long sessionId) {
+        ReviewSession session = session(currentUser.user(), sessionId);
+        session.pause();
+        return response(session);
+    }
+
+    public ReviewSessionResponse resume(long sessionId) {
+        ReviewSession session = session(currentUser.user(), sessionId);
+        session.resume();
+        return response(session);
+    }
+
+    public ReviewSessionResponse answer(long sessionId, long itemId, LearnSessionAnswerRequest request) {
         User user = currentUser.user();
         ReviewSession session = session(user, sessionId);
-        ReviewSessionItem item = items.findBySessionAndQuestionId(session, questionId)
+        ensureOpen(session);
+        session.start();
+        ReviewSessionItem item = items.findBySessionAndId(session, itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Session item not found"));
         Question question = item.getQuestion();
         if (question.getReviewStatus() != QuestionReviewStatus.ACTIVE) {
+            item.archive();
             throw new IllegalArgumentException("Only active questions can be reviewed");
         }
-        if (request.rating() == null) throw new IllegalArgumentException("Rating is required");
+        if (item.getStatus() != ReviewSessionItemStatus.PENDING) throw new IllegalArgumentException("Session item is already completed");
+        ReviewRating rating = resolveRating(question, request);
         Boolean correct = resolveCorrect(question, request);
-        if (session.isApplySpacedRepetition()) question.review(request.rating());
-        reviewLogs.save(new QuestionReviewLog(question, user, session, request.rating(),
+        if (session.isApplySpacedRepetition()) question.review(rating);
+        reviewLogs.save(new QuestionReviewLog(question, user, session, rating,
                 trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), correct));
-        if (item.getStatus() != ReviewSessionItemStatus.COMPLETED) {
-            item.complete();
-            session.markCompleted();
-        }
-        return QuestionResponse.from(question);
+        item.answer(trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), correct, rating);
+        session.markAnswered(correct);
+        return response(session);
+    }
+
+    public ReviewSessionResponse skip(long sessionId, long itemId) {
+        ReviewSession session = session(currentUser.user(), sessionId);
+        ensureOpen(session);
+        session.start();
+        ReviewSessionItem item = items.findBySessionAndId(session, itemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Session item not found"));
+        if (item.getStatus() != ReviewSessionItemStatus.PENDING) throw new IllegalArgumentException("Session item is already completed");
+        item.skip();
+        session.markSkipped();
+        return response(session);
+    }
+
+    public ReviewSessionResponse archiveItem(long sessionId, long itemId) {
+        ReviewSession session = session(currentUser.user(), sessionId);
+        ensureOpen(session);
+        ReviewSessionItem item = items.findBySessionAndId(session, itemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Session item not found"));
+        if (item.getStatus() == ReviewSessionItemStatus.SKIPPED) session.undoSkipped();
+        item.getQuestion().archive();
+        item.archive();
+        return response(session);
     }
 
     public ReviewSessionResponse finish(long sessionId) {
         ReviewSession session = session(currentUser.user(), sessionId);
         session.finish();
-        return ReviewSessionResponse.from(session);
+        return response(session);
+    }
+
+    public ReviewSessionResponse cancel(long sessionId) {
+        ReviewSession session = session(currentUser.user(), sessionId);
+        session.cancel();
+        return response(session);
+    }
+
+    public LearnSessionSummaryResponse summary(long sessionId) {
+        ReviewSession session = session(currentUser.user(), sessionId);
+        Map<ReviewRating, Long> counts = new EnumMap<>(ReviewRating.class);
+        for (ReviewRating rating : ReviewRating.values()) counts.put(rating, 0L);
+        session.getItems().stream()
+                .map(ReviewSessionItem::getReviewResult)
+                .filter(Objects::nonNull)
+                .forEach(rating -> counts.put(rating, counts.get(rating) + 1));
+        List<QuestionResponse> needsReview = session.getItems().stream()
+                .filter(item -> item.getStatus() == ReviewSessionItemStatus.SKIPPED
+                        || Boolean.FALSE.equals(item.getCorrect())
+                        || item.getReviewResult() == ReviewRating.AGAIN
+                        || item.getReviewResult() == ReviewRating.HARD)
+                .map(item -> response(item.getQuestion()))
+                .toList();
+        List<String> weakTopics = needsReview.stream()
+                .collect(Collectors.groupingBy(QuestionResponse::topicTitle, Collectors.counting()))
+                .entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .map(Map.Entry::getKey)
+                .limit(5)
+                .toList();
+        return LearnSessionSummaryResponse.from(session, counts, needsReview, weakTopics);
     }
 
     private List<Question> selectQuestions(User user, LearningTopic topic, LearnMode mode, LearnSessionRequest request) {
@@ -112,6 +214,11 @@ public class LearnSessionService {
             pool = ids.stream().map(id -> questions.findByIdAndUserAndDeletedFalse(id, user)
                             .orElseThrow(() -> new ResourceNotFoundException("Question not found")))
                     .filter(q -> q.getReviewStatus() == QuestionReviewStatus.ACTIVE)
+                    .toList();
+        } else if (mode == LearnMode.WRONG_QUESTIONS) {
+            pool = reviewLogs.findHardestQuestions(user).stream()
+                    .filter(q -> q.getReviewStatus() == QuestionReviewStatus.ACTIVE)
+                    .filter(q -> topic == null || q.getTopic().getId().equals(topic.getId()))
                     .toList();
         } else {
             if (topic == null) throw new IllegalArgumentException("Topic is required");
@@ -146,6 +253,12 @@ public class LearnSessionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Review session not found"));
     }
 
+    private void ensureOpen(ReviewSession session) {
+        if (session.getStatus() == ReviewSessionStatus.FINISHED || session.getStatus() == ReviewSessionStatus.CANCELLED) {
+            throw new IllegalArgumentException("Session is already closed");
+        }
+    }
+
     private LearningTopic topic(long topicId, User user) {
         return topics.findByIdAndUserAndDeletedFalse(topicId, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Topic not found"));
@@ -153,10 +266,46 @@ public class LearnSessionService {
 
     private Boolean resolveCorrect(Question question, LearnSessionAnswerRequest request) {
         if (request.isCorrect() != null) return request.isCorrect();
-        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE && trimToNull(request.selectedAnswer()) != null) {
-            return Objects.equals(trimToNull(request.selectedAnswer()), question.getCorrectAnswer());
+        String selectedAnswer = trimToNull(request.selectedAnswer());
+        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE && selectedAnswer != null) {
+            if (!parseJson(question.getOptionsJson()).isEmpty()
+                    && parseJson(question.getOptionsJson()).stream().noneMatch(option -> option.equals(selectedAnswer))) {
+                throw new IllegalArgumentException("Selected answer must be one of the options");
+            }
+            return Objects.equals(selectedAnswer, question.getCorrectAnswer());
         }
         return null;
+    }
+
+    private ReviewRating resolveRating(Question question, LearnSessionAnswerRequest request) {
+        ReviewRating rating = request.reviewResult() == null ? request.rating() : request.reviewResult();
+        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE) {
+            if (trimToNull(request.selectedAnswer()) == null) throw new IllegalArgumentException("Selected answer is required");
+            if (rating == null) return Boolean.TRUE.equals(resolveCorrect(question, request)) ? ReviewRating.GOOD : ReviewRating.AGAIN;
+            return rating;
+        }
+        if (rating == null) throw new IllegalArgumentException("Review result is required");
+        return rating;
+    }
+
+    private ReviewSessionResponse response(ReviewSession session) {
+        Map<Long, QuestionResponse> questionResponses = session.getItems().stream()
+                .map(ReviewSessionItem::getQuestion)
+                .collect(Collectors.toMap(Question::getId, this::response, (left, right) -> left));
+        return ReviewSessionResponse.from(session, questionResponses);
+    }
+
+    private QuestionResponse response(Question question) {
+        return QuestionResponse.from(question, parseJson(question.getOptionsJson()), parseJson(question.getGradingCriteria()));
+    }
+
+    private List<String> parseJson(String value) {
+        if (value == null || value.isBlank()) return List.of();
+        try {
+            return objectMapper.readValue(value, new TypeReference<>() {});
+        } catch (JsonProcessingException e) {
+            return List.of();
+        }
     }
 
     private String trimToNull(String value) {
