@@ -41,21 +41,17 @@ public class LearningService {
                 .orElseThrow(() -> new IllegalArgumentException("Topic not found"));
     }
 
-    public List<Note> notes(long userId, String q, Long topic) {
-        return notes.search(user(userId), q, topic);
-    }
-
     public Note saveNote(long userId, long topicId, String title, String content, String diff, String url, String summary) {
         LearningTopic topic = topic(topicId, userId);
         var note = new Note(user(userId), topic, title);
-        note.update(topic, title, content, diff, url, summary);
+        note.update(topic, title, content, NoteDifficulty.valueOf(diff), url, summary);
         return notes.save(note);
     }
 
     public Note updateNote(long userId, long id, long topicId, String title, String content, String difficulty, String url, String summary) {
         var note = notes.findByIdAndUserAndDeletedFalse(id, user(userId))
                 .orElseThrow(() -> new IllegalArgumentException("Note not found"));
-        note.update(topic(topicId, userId), title, content, difficulty, url, summary);
+        note.update(topic(topicId, userId), title, content, NoteDifficulty.valueOf(difficulty), url, summary);
         return note;
     }
 
