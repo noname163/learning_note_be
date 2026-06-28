@@ -8,6 +8,7 @@ import com.learningnote.api.dto.TestResponse;
 import com.learningnote.domain.NoteDifficulty;
 import com.learningnote.domain.QuestionType;
 import com.learningnote.domain.QuestionReviewStatus;
+import com.learningnote.domain.ReviewSessionStatus;
 import com.learningnote.domain.SkillStatus;
 import com.learningnote.domain.TestStatus;
 import com.learningnote.domain.TopicStatus;
@@ -93,7 +94,9 @@ public class DashboardService {
                 notesByDifficulty(user),
                 questionsByType(user),
                 questionsByTopic(user),
-                reviewSessions.findFirstByUserAndFinishedAtIsNullOrderByStartedAtDesc(user).map(session -> session.getId()).orElse(null),
+                reviewSessions.findFirstByUserAndStatusInOrderByUpdatedAtDesc(user,
+                        List.of(ReviewSessionStatus.CREATED, ReviewSessionStatus.IN_PROGRESS, ReviewSessionStatus.PAUSED))
+                        .map(session -> session.getId()).orElse(null),
                 skillsByCategory(user),
                 notes.findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(user).stream().map(NoteResponse::from).toList(),
                 questions.findDueForReview(user, today).stream().limit(5).map(QuestionResponse::from).toList(),

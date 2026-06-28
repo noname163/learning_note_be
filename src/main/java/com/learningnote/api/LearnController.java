@@ -2,7 +2,7 @@ package com.learningnote.api;
 
 import com.learningnote.api.dto.LearnSessionAnswerRequest;
 import com.learningnote.api.dto.LearnSessionRequest;
-import com.learningnote.api.dto.QuestionResponse;
+import com.learningnote.api.dto.LearnSessionSummaryResponse;
 import com.learningnote.api.dto.ReviewSessionResponse;
 import com.learningnote.service.LearnSessionService;
 import org.springframework.http.HttpStatus;
@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/learn/sessions")
@@ -29,19 +31,64 @@ public class LearnController {
         return service.create(request);
     }
 
+    @GetMapping
+    List<ReviewSessionResponse> list() {
+        return service.list();
+    }
+
+    @GetMapping("/active")
+    ReviewSessionResponse active() {
+        return service.active();
+    }
+
     @GetMapping("/{sessionId}")
     ReviewSessionResponse get(@PathVariable long sessionId) {
         return service.get(sessionId);
     }
 
-    @PostMapping("/{sessionId}/items/{questionId}/answer")
-    QuestionResponse answer(@PathVariable long sessionId, @PathVariable long questionId,
-                            @RequestBody LearnSessionAnswerRequest request) {
-        return service.answer(sessionId, questionId, request);
+    @PostMapping("/{sessionId}/start")
+    ReviewSessionResponse start(@PathVariable long sessionId) {
+        return service.start(sessionId);
+    }
+
+    @PostMapping("/{sessionId}/pause")
+    ReviewSessionResponse pause(@PathVariable long sessionId) {
+        return service.pause(sessionId);
+    }
+
+    @PostMapping("/{sessionId}/resume")
+    ReviewSessionResponse resume(@PathVariable long sessionId) {
+        return service.resume(sessionId);
+    }
+
+    @PostMapping("/{sessionId}/items/{itemId}/answer")
+    ReviewSessionResponse answer(@PathVariable long sessionId, @PathVariable long itemId,
+                                 @RequestBody LearnSessionAnswerRequest request) {
+        return service.answer(sessionId, itemId, request);
+    }
+
+    @PostMapping("/{sessionId}/items/{itemId}/skip")
+    ReviewSessionResponse skip(@PathVariable long sessionId, @PathVariable long itemId) {
+        return service.skip(sessionId, itemId);
+    }
+
+    @PostMapping("/{sessionId}/items/{itemId}/archive")
+    ReviewSessionResponse archiveItem(@PathVariable long sessionId, @PathVariable long itemId) {
+        return service.archiveItem(sessionId, itemId);
     }
 
     @PostMapping("/{sessionId}/finish")
     ReviewSessionResponse finish(@PathVariable long sessionId) {
         return service.finish(sessionId);
+    }
+
+    @PostMapping("/{sessionId}/cancel")
+    ReviewSessionResponse cancel(@PathVariable long sessionId) {
+        return service.cancel(sessionId);
+    }
+
+    @GetMapping("/{sessionId}/summary")
+    LearnSessionSummaryResponse summary(@PathVariable long sessionId) {
+        return service.summary(sessionId);
     }
 }

@@ -30,8 +30,15 @@ public class ReviewSession extends BaseEntity {
     @Column(nullable = false)
     private LearnMode mode;
 
-    @Column(name = "started_at", nullable = false)
-    private OffsetDateTime startedAt = OffsetDateTime.now();
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ReviewSessionStatus status = ReviewSessionStatus.CREATED;
+
+    @Column(name = "started_at")
+    private OffsetDateTime startedAt;
+
+    @Column(name = "paused_at")
+    private OffsetDateTime pausedAt;
 
     @Column(name = "finished_at")
     private OffsetDateTime finishedAt;
@@ -39,8 +46,17 @@ public class ReviewSession extends BaseEntity {
     @Column(name = "total_questions", nullable = false)
     private int totalQuestions;
 
-    @Column(name = "completed_questions", nullable = false)
-    private int completedQuestions;
+    @Column(name = "answered_questions", nullable = false)
+    private int answeredQuestions;
+
+    @Column(name = "skipped_questions", nullable = false)
+    private int skippedQuestions;
+
+    @Column(name = "correct_questions", nullable = false)
+    private int correctQuestions;
+
+    @Column(name = "wrong_questions", nullable = false)
+    private int wrongQuestions;
 
     @Column(name = "apply_spaced_repetition", nullable = false)
     private boolean applySpacedRepetition = true;
@@ -59,21 +75,68 @@ public class ReviewSession extends BaseEntity {
         this.applySpacedRepetition = applySpacedRepetition;
     }
 
-    public void markCompleted() {
-        completedQuestions++;
+    public void start() {
+        if (status == ReviewSessionStatus.FINISHED || status == ReviewSessionStatus.CANCELLED) {
+            throw new IllegalStateException("Session is already closed");
+        }
+        status = ReviewSessionStatus.IN_PROGRESS;
+        if (startedAt == null) startedAt = OffsetDateTime.now();
+        pausedAt = null;
+    }
+
+    public void pause() {
+        if (status != ReviewSessionStatus.IN_PROGRESS) throw new IllegalStateException("Only in-progress sessions can be paused");
+        status = ReviewSessionStatus.PAUSED;
+        pausedAt = OffsetDateTime.now();
+    }
+
+    public void resume() {
+        if (status != ReviewSessionStatus.PAUSED && status != ReviewSessionStatus.CREATED) {
+            throw new IllegalStateException("Only paused sessions can be resumed");
+        }
+        start();
+    }
+
+    public void markAnswered(Boolean correct) {
+        answeredQuestions++;
+        if (Boolean.TRUE.equals(correct)) correctQuestions++;
+        if (Boolean.FALSE.equals(correct)) wrongQuestions++;
+    }
+
+    public void markSkipped() {
+        skippedQuestions++;
+    }
+
+    public void undoSkipped() {
+        if (skippedQuestions > 0) skippedQuestions--;
     }
 
     public void finish() {
+        if (status == ReviewSessionStatus.CANCELLED) throw new IllegalStateException("Cancelled sessions cannot be finished");
+        if (startedAt == null) startedAt = OffsetDateTime.now();
+        status = ReviewSessionStatus.FINISHED;
         finishedAt = OffsetDateTime.now();
+        pausedAt = null;
+    }
+
+    public void cancel() {
+        status = ReviewSessionStatus.CANCELLED;
+        pausedAt = null;
     }
 
     public User getUser() { return user; }
     public LearningTopic getTopic() { return topic; }
     public LearnMode getMode() { return mode; }
+    public ReviewSessionStatus getStatus() { return status; }
     public OffsetDateTime getStartedAt() { return startedAt; }
+    public OffsetDateTime getPausedAt() { return pausedAt; }
     public OffsetDateTime getFinishedAt() { return finishedAt; }
     public int getTotalQuestions() { return totalQuestions; }
-    public int getCompletedQuestions() { return completedQuestions; }
+    public int getAnsweredQuestions() { return answeredQuestions; }
+    public int getSkippedQuestions() { return skippedQuestions; }
+    public int getCorrectQuestions() { return correctQuestions; }
+    public int getWrongQuestions() { return wrongQuestions; }
+    public int getCompletedQuestions() { return answeredQuestions + skippedQuestions; }
     public boolean isApplySpacedRepetition() { return applySpacedRepetition; }
     public List<ReviewSessionItem> getItems() { return items; }
 }
