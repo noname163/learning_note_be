@@ -8,7 +8,11 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record QuestionRequest(
+        Long topicId,
+
         Long noteId,
+
+        Long referenceNoteId,
 
         @NotNull(message = "Question type is required")
         QuestionType questionType,

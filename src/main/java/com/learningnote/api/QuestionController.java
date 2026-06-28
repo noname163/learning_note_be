@@ -3,6 +3,10 @@ package com.learningnote.api;
 import com.learningnote.api.dto.QuestionRequest;
 import com.learningnote.api.dto.QuestionResponse;
 import com.learningnote.api.dto.QuestionReviewRequest;
+import com.learningnote.domain.QuestionDifficulty;
+import com.learningnote.domain.QuestionReviewStatus;
+import com.learningnote.domain.QuestionSourceType;
+import com.learningnote.domain.QuestionType;
 import com.learningnote.service.QuestionService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -10,6 +14,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,8 +34,18 @@ public class QuestionController {
     }
 
     @GetMapping
-    List<QuestionResponse> list(@RequestParam(required = false) Long noteId) {
-        return service.list(noteId);
+    List<QuestionResponse> list(@RequestParam(required = false) String keyword,
+                                @RequestParam(required = false) String q,
+                                @RequestParam(required = false) Long topicId,
+                                @RequestParam(required = false) Long noteId,
+                                @RequestParam(required = false) Long referenceNoteId,
+                                @RequestParam(required = false) QuestionType questionType,
+                                @RequestParam(required = false) QuestionDifficulty difficulty,
+                                @RequestParam(required = false) QuestionReviewStatus reviewStatus,
+                                @RequestParam(required = false) QuestionSourceType sourceType) {
+        if (noteId != null && referenceNoteId == null) referenceNoteId = noteId;
+        return service.search(keyword == null ? q : keyword, topicId, referenceNoteId,
+                questionType, difficulty, reviewStatus, sourceType);
     }
 
     @GetMapping("/review-today")
@@ -57,6 +72,16 @@ public class QuestionController {
     @PostMapping("/{id}/review")
     QuestionResponse review(@PathVariable long id, @Valid @RequestBody QuestionReviewRequest request) {
         return service.review(id, request);
+    }
+
+    @PatchMapping("/{id}/archive")
+    QuestionResponse archive(@PathVariable long id) {
+        return service.archive(id);
+    }
+
+    @PatchMapping("/{id}/restore")
+    QuestionResponse restore(@PathVariable long id) {
+        return service.restore(id);
     }
 
     @DeleteMapping("/{id}")

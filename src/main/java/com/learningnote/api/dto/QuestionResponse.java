@@ -2,6 +2,8 @@ package com.learningnote.api.dto;
 
 import com.learningnote.domain.Question;
 import com.learningnote.domain.QuestionDifficulty;
+import com.learningnote.domain.QuestionReviewStatus;
+import com.learningnote.domain.QuestionSourceType;
 import com.learningnote.domain.QuestionType;
 
 import java.time.LocalDate;
@@ -11,8 +13,14 @@ import java.util.List;
 public record QuestionResponse(
         Long id,
         Long userId,
+        Long topicId,
+        String topicTitle,
         Long noteId,
         String noteTitle,
+        Long referenceNoteId,
+        String referenceNoteTitle,
+        QuestionSourceType sourceType,
+        QuestionReviewStatus reviewStatus,
         QuestionType questionType,
         String questionText,
         String answer,
@@ -28,6 +36,7 @@ public record QuestionResponse(
         LocalDate nextReviewDate,
         int reviewCount,
         OffsetDateTime lastReviewedAt,
+        OffsetDateTime archivedAt,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         boolean isDeleted
@@ -40,8 +49,14 @@ public record QuestionResponse(
         return new QuestionResponse(
                 question.getId(),
                 question.getUser().getId(),
-                question.getNote().getId(),
-                question.getNote().getTitle(),
+                question.getTopic().getId(),
+                question.getTopic().getTitle(),
+                question.getReferenceNote() == null ? null : question.getReferenceNote().getId(),
+                question.getReferenceNote() == null ? null : question.getReferenceNote().getTitle(),
+                question.getReferenceNote() == null ? null : question.getReferenceNote().getId(),
+                question.getReferenceNote() == null ? null : question.getReferenceNote().getTitle(),
+                question.getSourceType(),
+                question.getReviewStatus(),
                 question.getQuestionType(),
                 question.getQuestionText(),
                 question.getAnswer(),
@@ -57,6 +72,7 @@ public record QuestionResponse(
                 question.getNextReviewDate(),
                 question.getReviewCount(),
                 question.getLastReviewedAt(),
+                question.getArchivedAt(),
                 question.getCreatedAt(),
                 question.getUpdatedAt(),
                 question.isDeleted()

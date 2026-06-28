@@ -29,6 +29,10 @@ public class QuestionReviewLog {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "session_id")
+    private ReviewSession session;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "review_result", nullable = false)
     private ReviewRating reviewResult;
@@ -49,8 +53,14 @@ public class QuestionReviewLog {
 
     public QuestionReviewLog(Question question, User user, ReviewRating reviewResult,
                              String selectedAnswer, String userAnswer, Boolean correct) {
+        this(question, user, null, reviewResult, selectedAnswer, userAnswer, correct);
+    }
+
+    public QuestionReviewLog(Question question, User user, ReviewSession session, ReviewRating reviewResult,
+                             String selectedAnswer, String userAnswer, Boolean correct) {
         this.question = question;
         this.user = user;
+        this.session = session;
         this.reviewResult = reviewResult;
         this.selectedAnswer = selectedAnswer;
         this.userAnswer = userAnswer;

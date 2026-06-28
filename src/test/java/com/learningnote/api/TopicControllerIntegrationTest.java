@@ -4,6 +4,7 @@ import com.learningnote.api.dto.TopicResponse;
 import com.learningnote.domain.TopicPriority;
 import com.learningnote.domain.TopicStatus;
 import com.learningnote.security.JwtService;
+import com.learningnote.service.QuestionService;
 import com.learningnote.service.TopicService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TopicControllerIntegrationTest {
     @Autowired MockMvc mvc;
     @MockBean TopicService service;
+    @MockBean QuestionService questionService;
     @MockBean JwtService jwtService;
 
     @Test

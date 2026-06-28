@@ -86,7 +86,7 @@ public class LearningService {
         return Map.of(
                 "topics", topics.countByUserAndDeletedFalse(user),
                 "notes", notes.countByUserAndDeletedFalse(user),
-                "dueReviews", questions.countByUserAndDeletedFalseAndNextReviewDateLessThanEqual(user, today),
+                "dueReviews", questions.countByUserAndDeletedFalseAndReviewStatusAndNextReviewDateLessThanEqual(user, QuestionReviewStatus.ACTIVE, today),
                 "completedSkills", skills.countByUserAndDeletedFalseAndStatus(user, SkillStatus.DONE),
                 "todayStudyMinutes", studyLogs.sumMinutes(user, today, today),
                 "weekStudyMinutes", studyLogs.sumMinutes(user, weekStart, today),
