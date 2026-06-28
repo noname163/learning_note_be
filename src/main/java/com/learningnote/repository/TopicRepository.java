@@ -25,4 +25,13 @@ public interface TopicRepository extends JpaRepository<LearningTopic, Long> {
               and (:status is null or t.status = :status)
             """)
     Page<LearningTopic> search(User user, String keyword, TopicPriority priority, TopicStatus status, Pageable pageable);
+
+    @Query("""
+            select t.status, count(t)
+            from LearningTopic t
+            where t.user = :user
+              and t.deleted = false
+            group by t.status
+            """)
+    List<Object[]> countByStatus(User user);
 }
