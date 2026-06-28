@@ -4,7 +4,9 @@ import com.learningnote.api.dto.NoteResponse;
 import com.learningnote.domain.NoteDifficulty;
 import com.learningnote.security.JwtService;
 import com.learningnote.service.NoteService;
+import com.learningnote.service.QuestionImportService;
 import com.learningnote.service.QuestionService;
+import com.learningnote.service.QuestionTemplateService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -29,6 +31,8 @@ class NoteControllerIntegrationTest {
     @Autowired MockMvc mvc;
     @MockBean NoteService service;
     @MockBean QuestionService questionService;
+    @MockBean QuestionImportService importService;
+    @MockBean QuestionTemplateService templateService;
     @MockBean JwtService jwtService;
 
     @Test
