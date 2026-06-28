@@ -1,1 +1,38 @@
-package com.learningnote.repository; import com.learningnote.domain.*; import org.springframework.data.jpa.repository.*; import org.springframework.data.repository.query.Param; import java.util.*; public interface NoteRepository extends JpaRepository<Note,Long>{@Query("select n from Note n where n.user=:user and n.deleted=false and (:topic is null or n.topic.id=:topic) and (:query is null or lower(n.title) like lower(concat('%',:query,'%')) or lower(n.content) like lower(concat('%',:query,'%'))) order by n.updatedAt desc") List<Note> search(@Param("user") User user,@Param("query") String query,@Param("topic") Long topic); List<Note> findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(User user); long countByUserAndDeletedFalse(User user); Optional<Note> findByIdAndUserAndDeletedFalse(Long id,User user);}
+package com.learningnote.repository;
+
+import com.learningnote.domain.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface NoteRepository extends JpaRepository<Note, Long> {
+    @Query("""
+            select n from Note n
+            where n.user = :user
+              and n.deleted = false
+              and (:topicId is null or n.topic.id = :topicId)
+              and (:difficulty is null or n.difficulty = :difficulty)
+              and (:q is null or lower(n.title) like lower(concat('%', :q, '%'))
+                   or lower(n.content) like lower(concat('%', :q, '%')))
+            """)
+    Page<Note> search(User user, String q, Long topicId, NoteDifficulty difficulty, Pageable pageable);
+
+    @Query("""
+            select n from Note n
+            where n.user = :user
+              and n.deleted = false
+              and (:topicId is null or n.topic.id = :topicId)
+              and (:q is null or lower(n.title) like lower(concat('%', :q, '%'))
+                   or lower(n.content) like lower(concat('%', :q, '%')))
+            order by n.updatedAt desc
+            """)
+    List<Note> search(User user, String q, Long topicId);
+
+    List<Note> findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(User user);
+    long countByUserAndDeletedFalse(User user);
+    Optional<Note> findByIdAndUserAndDeletedFalse(Long id, User user);
+}
