@@ -18,6 +18,10 @@ public record DashboardSummaryResponse(
         long studyMinutesToday,
         long studyMinutesThisWeek,
         long reviewSessionsThisWeek,
+        long testsCompletedThisWeek,
+        Integer averageTestScore,
+        String bestTestTopic,
+        String weakestTestTopic,
         Map<String, Long> topicsByStatus,
         Map<String, Long> notesByDifficulty,
         Map<String, Long> questionsByType,
@@ -26,6 +30,7 @@ public record DashboardSummaryResponse(
         List<SkillCategorySummary> skillsByCategory,
         List<NoteResponse> recentNotes,
         List<QuestionResponse> questionsDueToday,
-        List<QuestionResponse> hardestQuestions
+        List<QuestionResponse> hardestQuestions,
+        List<TestResponse> recentTestResults
 ) {
 }
