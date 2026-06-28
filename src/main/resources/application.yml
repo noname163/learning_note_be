@@ -11,3 +11,4 @@ app:
   jwt-secret: ${JWT_SECRET:lkjslkdjsalkdjaslkdjlakjdlkadjlkasjdlka232}
   jwt-expiration-hours: 168
   auth-cookie-secure: ${AUTH_COOKIE_SECURE:false}
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
