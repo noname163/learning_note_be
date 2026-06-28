@@ -46,25 +46,6 @@ public class LearningController {
         return service.dashboard();
     }
 
-    @GetMapping("/skills")
-    Object skills() {
-        return service.skills();
-    }
-
-    @PostMapping("/skills")
-    Object addSkill(@RequestBody Map<String, Object> b) {
-        return service.saveSkill(req(b, "name"), str(b, "category", null), str(b, "description", null),
-                str(b, "level", "BEGINNER"), str(b, "status", "TODO"), str(b, "proofQuestion", null),
-                str(b, "proofAnswer", null), integer(b, "confidence", null));
-    }
-
-    @PutMapping("/skills/{id}")
-    Object updateSkill(@PathVariable long id, @RequestBody Map<String, Object> b) {
-        return service.updateSkill(id, req(b, "name"), str(b, "category", null), str(b, "description", null),
-                str(b, "level", "BEGINNER"), str(b, "status", "TODO"), str(b, "proofQuestion", null),
-                str(b, "proofAnswer", null), integer(b, "confidence", null));
-    }
-
     @GetMapping("/study-plans")
     Object plans() {
         return service.plans();

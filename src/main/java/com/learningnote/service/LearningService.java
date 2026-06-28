@@ -76,23 +76,6 @@ public class LearningService {
         return question.getNextReviewDate();
     }
 
-    public List<SkillItem> skills() {
-        return skills.findByUserOrderByStatusAscNameAsc(currentUser.user());
-    }
-
-    public SkillItem saveSkill(String name, String category, String description, String level, String status, String proofQuestion, String proofAnswer, Integer confidence) {
-        var skill = new SkillItem(currentUser.user(), name);
-        skill.update(name, category, description, level, status, proofQuestion, proofAnswer, confidence);
-        return skills.save(skill);
-    }
-
-    public SkillItem updateSkill(long id, String name, String category, String description, String level, String status, String proofQuestion, String proofAnswer, Integer confidence) {
-        var skill = skills.findByIdAndUser(id, currentUser.user())
-                .orElseThrow(() -> new IllegalArgumentException("Skill not found"));
-        skill.update(name, category, description, level, status, proofQuestion, proofAnswer, confidence);
-        return skill;
-    }
-
     public List<StudyPlan> plans() {
         return plans.findByUserOrderByCreatedAtDesc(currentUser.user());
     }
@@ -109,7 +92,7 @@ public class LearningService {
                 "topics", topics.countByUserAndDeletedFalse(user),
                 "notes", notes.countByUserAndDeletedFalse(user),
                 "dueReviews", questions.countByUserAndDeletedFalseAndNextReviewDateLessThanEqual(user, LocalDate.now()),
-                "completedSkills", skills.countByUserAndStatus(user, "DONE"),
+                "completedSkills", skills.countByUserAndDeletedFalseAndStatus(user, SkillStatus.DONE),
                 "recentNotes", notes.findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(user),
                 "dueQuestions", due()
         );
