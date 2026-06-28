@@ -46,22 +46,6 @@ public class LearningController {
         return service.dashboard();
     }
 
-    @GetMapping("/questions/due")
-    Object due() {
-        return service.due();
-    }
-
-    @PostMapping("/questions")
-    Object addQuestion(@RequestBody Map<String, Object> b) {
-        return service.saveQuestion(num(b, "noteId"), req(b, "questionText"), req(b, "answer"),
-                str(b, "hint", null), str(b, "difficulty", "MEDIUM"));
-    }
-
-    @PostMapping("/questions/{id}/review")
-    Map<String, Object> review(@PathVariable long id, @RequestBody Map<String, String> b) {
-        return Map.of("nextReviewDate", service.review(id, req(b, "rating")));
-    }
-
     @GetMapping("/skills")
     Object skills() {
         return service.skills();

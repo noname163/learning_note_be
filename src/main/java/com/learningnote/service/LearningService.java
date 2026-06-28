@@ -58,26 +58,21 @@ public class LearningService {
     }
 
     public List<Question> due() {
-        return questions.findByUserAndNextReviewDateLessThanEqualOrderByDifficultyDescNextReviewDate(currentUser.user(), LocalDate.now());
+        return questions.findDueForReview(currentUser.user(), LocalDate.now());
     }
 
     public Question saveQuestion(Long noteId, String text, String answer, String hint, String difficulty) {
-        Note note = noteId == null ? null : notes.findByIdAndUserAndDeletedFalse(noteId, currentUser.user())
+        Note note = notes.findByIdAndUserAndDeletedFalse(noteId, currentUser.user())
                 .orElseThrow(() -> new IllegalArgumentException("Note not found"));
-        return questions.save(new Question(currentUser.user(), note, text, answer, hint, difficulty));
+        Question question = new Question(currentUser.user(), note, text, answer);
+        question.update(text, answer, hint, QuestionDifficulty.valueOf(difficulty), LocalDate.now());
+        return questions.save(question);
     }
 
     public LocalDate review(long id, String rating) {
-        int days = switch (rating.toUpperCase()) {
-            case "AGAIN" -> 0;
-            case "HARD" -> 1;
-            case "GOOD" -> 3;
-            case "EASY" -> 7;
-            default -> throw new IllegalArgumentException("rating must be Again, Hard, Good, or Easy");
-        };
-        var question = questions.findByIdAndUser(id, currentUser.user())
+        var question = questions.findByIdAndUserAndDeletedFalse(id, currentUser.user())
                 .orElseThrow(() -> new IllegalArgumentException("Question not found"));
-        question.review(days);
+        question.review(ReviewRating.valueOf(rating.toUpperCase()));
         return question.getNextReviewDate();
     }
 
@@ -113,7 +108,7 @@ public class LearningService {
         return Map.of(
                 "topics", topics.countByUserAndDeletedFalse(user),
                 "notes", notes.countByUserAndDeletedFalse(user),
-                "dueReviews", questions.countByUserAndNextReviewDateLessThanEqual(user, LocalDate.now()),
+                "dueReviews", questions.countByUserAndDeletedFalseAndNextReviewDateLessThanEqual(user, LocalDate.now()),
                 "completedSkills", skills.countByUserAndStatus(user, "DONE"),
                 "recentNotes", notes.findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(user),
                 "dueQuestions", due()
