@@ -2,6 +2,7 @@ package com.learningnote.api;
 
 import com.learningnote.api.dto.QuestionResponse;
 import com.learningnote.domain.QuestionDifficulty;
+import com.learningnote.domain.QuestionType;
 import com.learningnote.security.JwtService;
 import com.learningnote.service.QuestionService;
 import org.junit.jupiter.api.Test;
@@ -29,8 +30,9 @@ class QuestionControllerIntegrationTest {
 
     @Test
     void reviewTodayReturnsDueQuestions() throws Exception {
-        var response = new QuestionResponse(1L, 2L, 3L, "Note", "What?", "Answer", null,
-                QuestionDifficulty.HARD, LocalDate.now(), 0, null, OffsetDateTime.now(), OffsetDateTime.now(), false);
+        var response = new QuestionResponse(1L, 2L, 3L, "Note", QuestionType.FLASHCARD, "What?", "Answer",
+                List.of(), null, null, null, List.of(), "What?", "Answer", null, QuestionDifficulty.HARD,
+                LocalDate.now(), 0, null, OffsetDateTime.now(), OffsetDateTime.now(), false);
         when(service.reviewToday()).thenReturn(List.of(response));
 
         mvc.perform(get("/api/questions/review-today"))

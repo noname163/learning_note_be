@@ -1,6 +1,7 @@
 package com.learningnote.repository;
 
 import com.learningnote.domain.Question;
+import com.learningnote.domain.QuestionType;
 import com.learningnote.domain.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -37,5 +38,6 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     List<Question> findDueForReview(User user, LocalDate date);
 
     long countByUserAndDeletedFalseAndNextReviewDateLessThanEqual(User user, LocalDate date);
+    long countByUserAndDeletedFalseAndQuestionType(User user, QuestionType questionType);
     Optional<Question> findByIdAndUserAndDeletedFalse(Long id, User user);
 }

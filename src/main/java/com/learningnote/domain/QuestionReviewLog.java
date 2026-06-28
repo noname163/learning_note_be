@@ -1,0 +1,60 @@
+package com.learningnote.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+import java.time.OffsetDateTime;
+
+@Entity
+@Table(name = "question_review_logs")
+public class QuestionReviewLog {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "question_id", nullable = false)
+    private Question question;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "review_result", nullable = false)
+    private ReviewRating reviewResult;
+
+    @Column(name = "selected_answer")
+    private String selectedAnswer;
+
+    @Column(name = "user_answer")
+    private String userAnswer;
+
+    @Column(name = "is_correct")
+    private Boolean correct;
+
+    @Column(name = "reviewed_at", nullable = false)
+    private OffsetDateTime reviewedAt;
+
+    protected QuestionReviewLog() {}
+
+    public QuestionReviewLog(Question question, User user, ReviewRating reviewResult,
+                             String selectedAnswer, String userAnswer, Boolean correct) {
+        this.question = question;
+        this.user = user;
+        this.reviewResult = reviewResult;
+        this.selectedAnswer = selectedAnswer;
+        this.userAnswer = userAnswer;
+        this.correct = correct;
+        this.reviewedAt = OffsetDateTime.now();
+    }
+}

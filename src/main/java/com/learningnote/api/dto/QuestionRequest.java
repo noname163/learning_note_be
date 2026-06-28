@@ -1,20 +1,35 @@
 package com.learningnote.api.dto;
 
 import com.learningnote.domain.QuestionDifficulty;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import com.learningnote.domain.QuestionType;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public record QuestionRequest(
-        @NotNull(message = "Note is required")
         Long noteId,
 
-        @NotBlank(message = "Question text is required")
+        @NotNull(message = "Question type is required")
+        QuestionType questionType,
+
         String questionText,
 
-        @NotBlank(message = "Answer is required")
         String answer,
+
+        List<String> options,
+
+        String correctAnswer,
+
+        String sampleAnswer,
+
+        String explanation,
+
+        List<String> gradingCriteria,
+
+        String frontText,
+
+        String backText,
 
         String hint,
 
