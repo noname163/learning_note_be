@@ -1,10 +1,10 @@
 package com.learningnote.api;
 
+import com.learningnote.api.dto.PageResponse;
 import com.learningnote.api.dto.TagRequest;
 import com.learningnote.api.dto.TagResponse;
 import com.learningnote.service.TagService;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -21,11 +21,11 @@ public class TagController {
     }
 
     @GetMapping
-    Page<TagResponse> search(
+    PageResponse<TagResponse> search(
             @RequestParam(required = false) String q,
             @PageableDefault(size = 50, sort = "name", direction = Sort.Direction.ASC) Pageable pageable
     ) {
-        return service.search(q, pageable);
+        return PageResponse.from(service.search(q, pageable));
     }
 
     @GetMapping("/{id}")

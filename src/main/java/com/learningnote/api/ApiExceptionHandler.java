@@ -1,5 +1,7 @@
 package com.learningnote.api;
 
+import com.learningnote.api.dto.ApiErrorResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -15,48 +17,46 @@ import java.util.Map;
 @RestControllerAdvice
 public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    ResponseEntity<Map<String, Object>> validation(MethodArgumentNotValidException exception) {
+    ResponseEntity<ApiErrorResponse> validation(MethodArgumentNotValidException exception, HttpServletRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
         for (FieldError error : exception.getBindingResult().getFieldErrors()) {
             errors.putIfAbsent(error.getField(), error.getDefaultMessage());
         }
-        return response(HttpStatus.BAD_REQUEST, "Validation failed", errors);
+        return response(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", errors, request);
     }
 
     @ExceptionHandler(ConflictException.class)
-    ResponseEntity<Map<String, Object>> conflict(ConflictException exception) {
-        return response(HttpStatus.CONFLICT, exception.getMessage(), null);
+    ResponseEntity<ApiErrorResponse> conflict(ConflictException exception, HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "CONFLICT", exception.getMessage(), null, request);
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
-    ResponseEntity<Map<String, Object>> invalidCredentials(InvalidCredentialsException exception) {
-        return response(HttpStatus.UNAUTHORIZED, exception.getMessage(), null);
+    ResponseEntity<ApiErrorResponse> invalidCredentials(InvalidCredentialsException exception, HttpServletRequest request) {
+        return response(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", exception.getMessage(), null, request);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
-    ResponseEntity<Map<String, Object>> notFound(ResourceNotFoundException exception) {
-        return response(HttpStatus.NOT_FOUND, exception.getMessage(), null);
+    ResponseEntity<ApiErrorResponse> notFound(ResourceNotFoundException exception, HttpServletRequest request) {
+        return response(HttpStatus.NOT_FOUND, "NOT_FOUND", exception.getMessage(), null, request);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    ResponseEntity<Map<String, Object>> badRequest(IllegalArgumentException exception) {
-        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), null);
+    ResponseEntity<ApiErrorResponse> badRequest(IllegalArgumentException exception, HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "BAD_REQUEST", exception.getMessage(), null, request);
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
-    ResponseEntity<Map<String, Object>> invalidRequest(Exception exception) {
-        return response(HttpStatus.BAD_REQUEST, "Invalid request payload or query parameter", null);
+    ResponseEntity<ApiErrorResponse> invalidRequest(Exception exception, HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Invalid request payload or query parameter", null, request);
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Map<String, Object>> unexpected(Exception exception) {
-        return response(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", null);
+    ResponseEntity<ApiErrorResponse> unexpected(Exception exception, HttpServletRequest request) {
+        return response(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An unexpected error occurred", null, request);
     }
 
-    private ResponseEntity<Map<String, Object>> response(HttpStatus status, String message, Map<String, String> errors) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("message", message);
-        if (errors != null && !errors.isEmpty()) body.put("errors", errors);
-        return ResponseEntity.status(status).body(body);
+    private ResponseEntity<ApiErrorResponse> response(HttpStatus status, String code, String message,
+                                                      Map<String, String> errors, HttpServletRequest request) {
+        return ResponseEntity.status(status).body(ApiErrorResponse.of(code, message, errors, request.getRequestURI()));
     }
 }

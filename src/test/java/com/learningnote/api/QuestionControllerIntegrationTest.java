@@ -1,0 +1,41 @@
+package com.learningnote.api;
+
+import com.learningnote.api.dto.QuestionResponse;
+import com.learningnote.domain.QuestionDifficulty;
+import com.learningnote.security.JwtService;
+import com.learningnote.service.QuestionService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(QuestionController.class)
+@AutoConfigureMockMvc(addFilters = false)
+class QuestionControllerIntegrationTest {
+    @Autowired MockMvc mvc;
+    @MockBean QuestionService service;
+    @MockBean JwtService jwtService;
+
+    @Test
+    void reviewTodayReturnsDueQuestions() throws Exception {
+        var response = new QuestionResponse(1L, 2L, 3L, "Note", "What?", "Answer", null,
+                QuestionDifficulty.HARD, LocalDate.now(), 0, null, OffsetDateTime.now(), OffsetDateTime.now(), false);
+        when(service.reviewToday()).thenReturn(List.of(response));
+
+        mvc.perform(get("/api/questions/review-today"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].questionText").value("What?"))
+                .andExpect(jsonPath("$[0].noteTitle").value("Note"));
+    }
+}

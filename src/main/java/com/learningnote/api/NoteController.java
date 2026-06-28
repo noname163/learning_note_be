@@ -7,10 +7,10 @@ import com.learningnote.api.dto.NoteResponse;
 import com.learningnote.api.dto.NoteTagRequest;
 import com.learningnote.api.dto.NotesExportResponse;
 import com.learningnote.api.dto.NotesImportRequest;
+import com.learningnote.api.dto.PageResponse;
 import com.learningnote.domain.NoteDifficulty;
 import com.learningnote.service.NoteService;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -30,14 +30,14 @@ public class NoteController {
     }
 
     @GetMapping
-    Page<NoteResponse> search(
+    PageResponse<NoteResponse> search(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) Long topicId,
             @RequestParam(required = false) Long tagId,
             @RequestParam(required = false) NoteDifficulty difficulty,
             @PageableDefault(size = 10, sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        return service.search(q, topicId, tagId, difficulty, pageable);
+        return PageResponse.from(service.search(q, topicId, tagId, difficulty, pageable));
     }
 
     @GetMapping("/{id}")

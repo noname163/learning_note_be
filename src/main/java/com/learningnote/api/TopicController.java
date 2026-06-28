@@ -2,11 +2,11 @@ package com.learningnote.api;
 
 import com.learningnote.api.dto.TopicRequest;
 import com.learningnote.api.dto.TopicResponse;
+import com.learningnote.api.dto.PageResponse;
 import com.learningnote.domain.TopicPriority;
 import com.learningnote.domain.TopicStatus;
 import com.learningnote.service.TopicService;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.domain.Sort;
@@ -23,13 +23,13 @@ public class TopicController {
     }
 
     @GetMapping
-    Page<TopicResponse> search(
+    PageResponse<TopicResponse> search(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) TopicPriority priority,
             @RequestParam(required = false) TopicStatus status,
             @PageableDefault(size = 10, sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        return service.search(q, priority, status, pageable);
+        return PageResponse.from(service.search(q, priority, status, pageable));
     }
 
     @GetMapping("/{id}")
