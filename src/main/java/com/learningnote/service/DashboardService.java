@@ -1,0 +1,98 @@
+package com.learningnote.service;
+
+import com.learningnote.api.dto.DashboardSummaryResponse;
+import com.learningnote.api.dto.NoteResponse;
+import com.learningnote.api.dto.QuestionResponse;
+import com.learningnote.api.dto.SkillCategorySummary;
+import com.learningnote.domain.NoteDifficulty;
+import com.learningnote.domain.SkillStatus;
+import com.learningnote.domain.TopicStatus;
+import com.learningnote.domain.User;
+import com.learningnote.repository.NoteRepository;
+import com.learningnote.repository.QuestionRepository;
+import com.learningnote.repository.SkillRepository;
+import com.learningnote.repository.StudyLogRepository;
+import com.learningnote.repository.TopicRepository;
+import jakarta.transaction.Transactional;
+import org.springframework.stereotype.Service;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+@Transactional
+public class DashboardService {
+    private final CurrentUserService currentUser;
+    private final TopicRepository topics;
+    private final NoteRepository notes;
+    private final QuestionRepository questions;
+    private final SkillRepository skills;
+    private final StudyLogRepository studyLogs;
+
+    public DashboardService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes,
+            QuestionRepository questions, SkillRepository skills, StudyLogRepository studyLogs) {
+        this.currentUser = currentUser;
+        this.topics = topics;
+        this.notes = notes;
+        this.questions = questions;
+        this.skills = skills;
+        this.studyLogs = studyLogs;
+    }
+
+    public DashboardSummaryResponse summary() {
+        User user = currentUser.user();
+        LocalDate today = LocalDate.now();
+        LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+
+        return new DashboardSummaryResponse(
+                topics.countByUserAndDeletedFalse(user),
+                notes.countByUserAndDeletedFalse(user),
+                questions.countByUserAndDeletedFalseAndNextReviewDateLessThanEqual(user, today),
+                skills.countByUserAndDeletedFalse(user),
+                skills.countByUserAndDeletedFalseAndStatus(user, SkillStatus.DONE),
+                studyLogs.sumMinutes(user, today, today),
+                studyLogs.sumMinutes(user, weekStart, today),
+                topicsByStatus(user),
+                notesByDifficulty(user),
+                skillsByCategory(user),
+                notes.findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(user).stream().map(NoteResponse::from).toList(),
+                questions.findDueForReview(user, today).stream().limit(5).map(QuestionResponse::from).toList()
+        );
+    }
+
+    private Map<String, Long> topicsByStatus(User user) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (TopicStatus status : TopicStatus.values()) {
+            result.put(status.name(), 0L);
+        }
+        for (Object[] row : topics.countByStatus(user)) {
+            result.put(((TopicStatus) row[0]).name(), ((Number) row[1]).longValue());
+        }
+        return result;
+    }
+
+    private Map<String, Long> notesByDifficulty(User user) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (NoteDifficulty difficulty : NoteDifficulty.values()) {
+            result.put(difficulty.name(), 0L);
+        }
+        for (Object[] row : notes.countByDifficulty(user)) {
+            result.put(((NoteDifficulty) row[0]).name(), ((Number) row[1]).longValue());
+        }
+        return result;
+    }
+
+    private List<SkillCategorySummary> skillsByCategory(User user) {
+        return skills.countByCategory(user).stream()
+                .map(row -> SkillCategorySummary.of(
+                        (String) row[0],
+                        ((Number) row[1]).longValue(),
+                        ((Number) row[2]).longValue()
+                ))
+                .toList();
+    }
+}

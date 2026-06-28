@@ -37,4 +37,13 @@ public interface NoteRepository extends JpaRepository<Note, Long> {
     List<Note> findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(User user);
     long countByUserAndDeletedFalse(User user);
     Optional<Note> findByIdAndUserAndDeletedFalse(Long id, User user);
+
+    @Query("""
+            select n.difficulty, count(n)
+            from Note n
+            where n.user = :user
+              and n.deleted = false
+            group by n.difficulty
+            """)
+    List<Object[]> countByDifficulty(User user);
 }
