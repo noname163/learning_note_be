@@ -49,6 +49,12 @@ public class QuestionReviewLog {
     @Column(name = "reviewed_at", nullable = false)
     private OffsetDateTime reviewedAt;
 
+    @Column(name = "is_revision", nullable = false)
+    private boolean revision;
+
+    @Column(name = "answer_version", nullable = false)
+    private int answerVersion = 1;
+
     protected QuestionReviewLog() {}
 
     public QuestionReviewLog(Question question, User user, ReviewRating reviewResult,
@@ -58,6 +64,12 @@ public class QuestionReviewLog {
 
     public QuestionReviewLog(Question question, User user, ReviewSession session, ReviewRating reviewResult,
                              String selectedAnswer, String userAnswer, Boolean correct) {
+        this(question, user, session, reviewResult, selectedAnswer, userAnswer, correct, false, 1);
+    }
+
+    public QuestionReviewLog(Question question, User user, ReviewSession session, ReviewRating reviewResult,
+                             String selectedAnswer, String userAnswer, Boolean correct,
+                             boolean revision, int answerVersion) {
         this.question = question;
         this.user = user;
         this.session = session;
@@ -65,6 +77,8 @@ public class QuestionReviewLog {
         this.selectedAnswer = selectedAnswer;
         this.userAnswer = userAnswer;
         this.correct = correct;
+        this.revision = revision;
+        this.answerVersion = answerVersion;
         this.reviewedAt = OffsetDateTime.now();
     }
 }

@@ -150,6 +150,11 @@ public class Question extends BaseEntity {
     }
 
     public void review(ReviewRating rating) {
+        applyReviewSchedule(rating);
+        reviewCount++;
+    }
+
+    public void applyReviewSchedule(ReviewRating rating) {
         int days = switch (rating) {
             case AGAIN -> 0;
             case HARD -> 1;
@@ -157,7 +162,6 @@ public class Question extends BaseEntity {
             case EASY -> 7;
         };
         nextReviewDate = LocalDate.now().plusDays(days);
-        reviewCount++;
         lastReviewedAt = OffsetDateTime.now();
     }
 

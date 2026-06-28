@@ -17,6 +17,10 @@ public record ReviewSessionItemResponse(
         ReviewRating reviewResult,
         OffsetDateTime answeredAt,
         OffsetDateTime skippedAt,
+        String answerDraft,
+        OffsetDateTime submittedAt,
+        OffsetDateTime updatedAt,
+        int answerVersion,
         QuestionResponse question
 ) {
     public static ReviewSessionItemResponse from(ReviewSessionItem item, QuestionResponse question) {
@@ -31,6 +35,10 @@ public record ReviewSessionItemResponse(
                 item.getReviewResult(),
                 item.getAnsweredAt(),
                 item.getSkippedAt(),
+                item.getAnswerDraft(),
+                item.getSubmittedAt(),
+                item.getUpdatedAt(),
+                item.getAnswerVersion(),
                 question
         );
     }

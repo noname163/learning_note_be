@@ -1,14 +1,17 @@
 package com.learningnote.api;
 
 import com.learningnote.api.dto.LearnSessionAnswerRequest;
+import com.learningnote.api.dto.LearnSessionNavigateRequest;
 import com.learningnote.api.dto.LearnSessionRequest;
 import com.learningnote.api.dto.LearnSessionSummaryResponse;
+import com.learningnote.api.dto.ReviewSessionItemResponse;
 import com.learningnote.api.dto.ReviewSessionResponse;
 import com.learningnote.service.LearnSessionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -65,6 +68,28 @@ public class LearnController {
     ReviewSessionResponse answer(@PathVariable long sessionId, @PathVariable long itemId,
                                  @RequestBody LearnSessionAnswerRequest request) {
         return service.answer(sessionId, itemId, request);
+    }
+
+    @PutMapping("/{sessionId}/items/{itemId}/answer")
+    ReviewSessionResponse editAnswer(@PathVariable long sessionId, @PathVariable long itemId,
+                                     @RequestBody LearnSessionAnswerRequest request) {
+        return service.editAnswer(sessionId, itemId, request);
+    }
+
+    @PostMapping("/{sessionId}/items/{itemId}/draft")
+    ReviewSessionResponse draft(@PathVariable long sessionId, @PathVariable long itemId,
+                                @RequestBody LearnSessionAnswerRequest request) {
+        return service.draft(sessionId, itemId, request);
+    }
+
+    @GetMapping("/{sessionId}/items/{itemId}")
+    ReviewSessionItemResponse item(@PathVariable long sessionId, @PathVariable long itemId) {
+        return service.item(sessionId, itemId);
+    }
+
+    @PostMapping("/{sessionId}/navigate")
+    ReviewSessionResponse navigate(@PathVariable long sessionId, @RequestBody LearnSessionNavigateRequest request) {
+        return service.navigate(sessionId, request);
     }
 
     @PostMapping("/{sessionId}/items/{itemId}/skip")
