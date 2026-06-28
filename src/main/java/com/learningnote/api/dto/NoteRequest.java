@@ -4,6 +4,7 @@ import com.learningnote.domain.NoteDifficulty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 
 public record NoteRequest(
         @NotNull(message = "Topic is required")
@@ -19,5 +20,7 @@ public record NoteRequest(
         @NotNull(message = "Difficulty is required")
         NoteDifficulty difficulty,
 
-        String sourceUrl
+        String sourceUrl,
+
+        List<String> tags
 ) {}

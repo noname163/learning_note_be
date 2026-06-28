@@ -16,21 +16,23 @@ public interface NoteRepository extends JpaRepository<Note, Long> {
               and n.deleted = false
               and (:topicId is null or n.topic.id = :topicId)
               and (:difficulty is null or n.difficulty = :difficulty)
+              and (:tagId is null or exists (select t from n.tags t where t.id = :tagId))
               and (coalesce(trim(:keyword), '') = '' or lower(n.title) like lower(concat('%', trim(:keyword), '%'))
                    or lower(n.content) like lower(concat('%', trim(:keyword), '%')))
             """)
-    Page<Note> search(User user, String keyword, Long topicId, NoteDifficulty difficulty, Pageable pageable);
+    Page<Note> search(User user, String keyword, Long topicId, Long tagId, NoteDifficulty difficulty, Pageable pageable);
 
     @Query("""
             select n from Note n
             where n.user = :user
               and n.deleted = false
               and (:topicId is null or n.topic.id = :topicId)
+              and (:tagId is null or exists (select t from n.tags t where t.id = :tagId))
               and (coalesce(trim(:keyword), '') = '' or lower(n.title) like lower(concat('%', trim(:keyword), '%'))
                    or lower(n.content) like lower(concat('%', trim(:keyword), '%')))
             order by n.updatedAt desc
             """)
-    List<Note> search(User user, String keyword, Long topicId);
+    List<Note> search(User user, String keyword, Long topicId, Long tagId);
 
     List<Note> findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(User user);
     long countByUserAndDeletedFalse(User user);
