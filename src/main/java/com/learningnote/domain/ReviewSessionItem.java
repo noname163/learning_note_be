@@ -53,6 +53,18 @@ public class ReviewSessionItem {
     @Column(name = "skipped_at")
     private java.time.OffsetDateTime skippedAt;
 
+    @Column(name = "answer_draft")
+    private String answerDraft;
+
+    @Column(name = "submitted_at")
+    private java.time.OffsetDateTime submittedAt;
+
+    @Column(name = "updated_at")
+    private java.time.OffsetDateTime updatedAt;
+
+    @Column(name = "answer_version", nullable = false)
+    private int answerVersion = 1;
+
     protected ReviewSessionItem() {}
 
     public ReviewSessionItem(ReviewSession session, Question question, int position) {
@@ -68,16 +80,42 @@ public class ReviewSessionItem {
         this.correct = correct;
         this.reviewResult = reviewResult;
         this.answeredAt = java.time.OffsetDateTime.now();
+        this.submittedAt = this.answeredAt;
         this.skippedAt = null;
+        this.answerDraft = null;
+        this.updatedAt = java.time.OffsetDateTime.now();
+    }
+
+    public void revise(String selectedAnswer, String userAnswer, Boolean correct, ReviewRating reviewResult) {
+        this.selectedAnswer = selectedAnswer;
+        this.userAnswer = userAnswer;
+        this.correct = correct;
+        this.reviewResult = reviewResult;
+        this.answerVersion++;
+        this.updatedAt = java.time.OffsetDateTime.now();
+    }
+
+    public void draft(String selectedAnswer, String userAnswer, ReviewRating reviewResult) {
+        this.selectedAnswer = selectedAnswer;
+        this.userAnswer = userAnswer;
+        this.reviewResult = reviewResult;
+        this.answerDraft = userAnswer != null ? userAnswer : selectedAnswer;
+        if (this.status == ReviewSessionItemStatus.PENDING || this.status == ReviewSessionItemStatus.SKIPPED) {
+            this.status = ReviewSessionItemStatus.DRAFT;
+            this.skippedAt = null;
+        }
+        this.updatedAt = java.time.OffsetDateTime.now();
     }
 
     public void skip() {
         this.status = ReviewSessionItemStatus.SKIPPED;
         this.skippedAt = java.time.OffsetDateTime.now();
+        this.updatedAt = java.time.OffsetDateTime.now();
     }
 
     public void archive() {
         this.status = ReviewSessionItemStatus.ARCHIVED;
+        this.updatedAt = java.time.OffsetDateTime.now();
     }
 
     public Long getId() { return id; }
@@ -91,4 +129,8 @@ public class ReviewSessionItem {
     public ReviewRating getReviewResult() { return reviewResult; }
     public java.time.OffsetDateTime getAnsweredAt() { return answeredAt; }
     public java.time.OffsetDateTime getSkippedAt() { return skippedAt; }
+    public String getAnswerDraft() { return answerDraft; }
+    public java.time.OffsetDateTime getSubmittedAt() { return submittedAt; }
+    public java.time.OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public int getAnswerVersion() { return answerVersion; }
 }

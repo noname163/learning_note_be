@@ -58,6 +58,9 @@ public class ReviewSession extends BaseEntity {
     @Column(name = "wrong_questions", nullable = false)
     private int wrongQuestions;
 
+    @Column(name = "current_position", nullable = false)
+    private int currentPosition = 1;
+
     @Column(name = "apply_spaced_repetition", nullable = false)
     private boolean applySpacedRepetition = true;
 
@@ -111,6 +114,27 @@ public class ReviewSession extends BaseEntity {
         if (skippedQuestions > 0) skippedQuestions--;
     }
 
+    public void moveTo(int position) {
+        if (position < 1 || position > Math.max(1, totalQuestions)) throw new IllegalArgumentException("Invalid session position");
+        currentPosition = position;
+    }
+
+    public void recalculateProgress() {
+        answeredQuestions = 0;
+        skippedQuestions = 0;
+        correctQuestions = 0;
+        wrongQuestions = 0;
+        for (ReviewSessionItem item : items) {
+            if (item.getStatus() == ReviewSessionItemStatus.ANSWERED) {
+                answeredQuestions++;
+                if (Boolean.TRUE.equals(item.getCorrect())) correctQuestions++;
+                if (Boolean.FALSE.equals(item.getCorrect())) wrongQuestions++;
+            } else if (item.getStatus() == ReviewSessionItemStatus.SKIPPED) {
+                skippedQuestions++;
+            }
+        }
+    }
+
     public void finish() {
         if (status == ReviewSessionStatus.CANCELLED) throw new IllegalStateException("Cancelled sessions cannot be finished");
         if (startedAt == null) startedAt = OffsetDateTime.now();
@@ -136,6 +160,7 @@ public class ReviewSession extends BaseEntity {
     public int getSkippedQuestions() { return skippedQuestions; }
     public int getCorrectQuestions() { return correctQuestions; }
     public int getWrongQuestions() { return wrongQuestions; }
+    public int getCurrentPosition() { return currentPosition; }
     public int getCompletedQuestions() { return answeredQuestions + skippedQuestions; }
     public boolean isApplySpacedRepetition() { return applySpacedRepetition; }
     public List<ReviewSessionItem> getItems() { return items; }

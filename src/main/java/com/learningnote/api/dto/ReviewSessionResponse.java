@@ -24,6 +24,7 @@ public record ReviewSessionResponse(
         int skippedQuestions,
         int correctQuestions,
         int wrongQuestions,
+        int currentPosition,
         int remainingQuestions,
         int completedQuestions,
         boolean applySpacedRepetition,
@@ -35,9 +36,12 @@ public record ReviewSessionResponse(
                 .map(item -> ReviewSessionItemResponse.from(item, questions.get(item.getQuestion().getId())))
                 .toList();
         ReviewSessionItemResponse currentItem = itemResponses.stream()
-                .filter(item -> item.status() == ReviewSessionItemStatus.PENDING)
+                .filter(item -> item.position() == session.getCurrentPosition())
                 .findFirst()
-                .orElse(null);
+                .orElseGet(() -> itemResponses.stream()
+                        .filter(item -> item.status() == ReviewSessionItemStatus.PENDING || item.status() == ReviewSessionItemStatus.DRAFT)
+                        .findFirst()
+                        .orElse(null));
         return new ReviewSessionResponse(
                 session.getId(),
                 session.getMode(),
@@ -52,6 +56,7 @@ public record ReviewSessionResponse(
                 session.getSkippedQuestions(),
                 session.getCorrectQuestions(),
                 session.getWrongQuestions(),
+                session.getCurrentPosition(),
                 Math.max(0, session.getTotalQuestions() - session.getAnsweredQuestions() - session.getSkippedQuestions()),
                 session.getCompletedQuestions(),
                 session.isApplySpacedRepetition(),

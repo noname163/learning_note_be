@@ -2,13 +2,16 @@ package com.learningnote.service;
 
 import com.learningnote.api.ResourceNotFoundException;
 import com.learningnote.api.dto.LearnSessionAnswerRequest;
+import com.learningnote.api.dto.LearnSessionNavigateRequest;
 import com.learningnote.api.dto.LearnSessionRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learningnote.api.dto.LearnSessionSummaryResponse;
 import com.learningnote.api.dto.QuestionResponse;
+import com.learningnote.api.dto.ReviewSessionItemResponse;
 import com.learningnote.api.dto.ReviewSessionResponse;
+import com.learningnote.domain.LearnNavigationDirection;
 import com.learningnote.domain.LearnMode;
 import com.learningnote.domain.LearningTopic;
 import com.learningnote.domain.PracticeOrder;
@@ -132,14 +135,55 @@ public class LearnSessionService {
             item.archive();
             throw new IllegalArgumentException("Only active questions can be reviewed");
         }
-        if (item.getStatus() != ReviewSessionItemStatus.PENDING) throw new IllegalArgumentException("Session item is already completed");
+        if (item.getStatus() == ReviewSessionItemStatus.ANSWERED || item.getStatus() == ReviewSessionItemStatus.ARCHIVED) {
+            throw new IllegalArgumentException("Use edit answer for completed items");
+        }
         ReviewRating rating = resolveRating(question, request);
         Boolean correct = resolveCorrect(question, request);
         if (session.isApplySpacedRepetition()) question.review(rating);
         reviewLogs.save(new QuestionReviewLog(question, user, session, rating,
                 trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), correct));
         item.answer(trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), correct, rating);
-        session.markAnswered(correct);
+        session.moveTo(item.getPosition());
+        session.recalculateProgress();
+        return response(session);
+    }
+
+    public ReviewSessionResponse editAnswer(long sessionId, long itemId, LearnSessionAnswerRequest request) {
+        User user = currentUser.user();
+        ReviewSession session = session(user, sessionId);
+        ensureOpen(session);
+        ReviewSessionItem item = items.findBySessionAndId(session, itemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Session item not found"));
+        if (item.getStatus() != ReviewSessionItemStatus.ANSWERED) throw new IllegalArgumentException("Only answered items can be edited");
+        Question question = item.getQuestion();
+        if (question.getReviewStatus() != QuestionReviewStatus.ACTIVE) {
+            item.archive();
+            throw new IllegalArgumentException("Only active questions can be reviewed");
+        }
+        ReviewRating rating = resolveRating(question, request);
+        Boolean correct = resolveCorrect(question, request);
+        item.revise(trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), correct, rating);
+        if (session.isApplySpacedRepetition()) question.applyReviewSchedule(rating);
+        reviewLogs.save(new QuestionReviewLog(question, user, session, rating,
+                trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), correct, true, item.getAnswerVersion()));
+        session.moveTo(item.getPosition());
+        session.recalculateProgress();
+        return response(session);
+    }
+
+    public ReviewSessionResponse draft(long sessionId, long itemId, LearnSessionAnswerRequest request) {
+        ReviewSession session = session(currentUser.user(), sessionId);
+        ensureOpen(session);
+        session.start();
+        ReviewSessionItem item = items.findBySessionAndId(session, itemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Session item not found"));
+        if (item.getStatus() == ReviewSessionItemStatus.ARCHIVED) throw new IllegalArgumentException("Archived items cannot be drafted");
+        if (item.getStatus() == ReviewSessionItemStatus.ANSWERED) throw new IllegalArgumentException("Use edit answer for answered items");
+        ReviewRating rating = request.reviewResult() == null ? request.rating() : request.reviewResult();
+        item.draft(trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), rating);
+        session.moveTo(item.getPosition());
+        session.recalculateProgress();
         return response(session);
     }
 
@@ -149,9 +193,12 @@ public class LearnSessionService {
         session.start();
         ReviewSessionItem item = items.findBySessionAndId(session, itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Session item not found"));
-        if (item.getStatus() != ReviewSessionItemStatus.PENDING) throw new IllegalArgumentException("Session item is already completed");
+        if (item.getStatus() == ReviewSessionItemStatus.ANSWERED || item.getStatus() == ReviewSessionItemStatus.ARCHIVED) {
+            throw new IllegalArgumentException("Session item is already completed");
+        }
         item.skip();
-        session.markSkipped();
+        session.moveTo(item.getPosition());
+        session.recalculateProgress();
         return response(session);
     }
 
@@ -160,10 +207,26 @@ public class LearnSessionService {
         ensureOpen(session);
         ReviewSessionItem item = items.findBySessionAndId(session, itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Session item not found"));
-        if (item.getStatus() == ReviewSessionItemStatus.SKIPPED) session.undoSkipped();
         item.getQuestion().archive();
         item.archive();
+        session.moveTo(item.getPosition());
+        session.recalculateProgress();
         return response(session);
+    }
+
+    public ReviewSessionResponse navigate(long sessionId, LearnSessionNavigateRequest request) {
+        ReviewSession session = session(currentUser.user(), sessionId);
+        ensureOpen(session);
+        int target = resolveTargetPosition(session, request);
+        session.moveTo(target);
+        return response(session);
+    }
+
+    public ReviewSessionItemResponse item(long sessionId, long itemId) {
+        ReviewSession session = session(currentUser.user(), sessionId);
+        ReviewSessionItem item = items.findBySessionAndId(session, itemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Session item not found"));
+        return ReviewSessionItemResponse.from(item, response(item.getQuestion()));
     }
 
     public ReviewSessionResponse finish(long sessionId) {
@@ -201,6 +264,25 @@ public class LearnSessionService {
                 .limit(5)
                 .toList();
         return LearnSessionSummaryResponse.from(session, counts, needsReview, weakTopics);
+    }
+
+    private int resolveTargetPosition(ReviewSession session, LearnSessionNavigateRequest request) {
+        if (request != null && request.position() != null) return request.position();
+        LearnNavigationDirection direction = request == null || request.direction() == null
+                ? LearnNavigationDirection.NEXT
+                : request.direction();
+        return switch (direction) {
+            case NEXT -> Math.min(session.getTotalQuestions(), session.getCurrentPosition() + 1);
+            case PREVIOUS -> Math.max(1, session.getCurrentPosition() - 1);
+            case LAST -> Math.max(1, session.getTotalQuestions());
+            case FIRST_UNANSWERED -> session.getItems().stream()
+                    .filter(item -> item.getStatus() == ReviewSessionItemStatus.PENDING
+                            || item.getStatus() == ReviewSessionItemStatus.DRAFT
+                            || item.getStatus() == ReviewSessionItemStatus.SKIPPED)
+                    .map(ReviewSessionItem::getPosition)
+                    .findFirst()
+                    .orElse(session.getCurrentPosition());
+        };
     }
 
     private List<Question> selectQuestions(User user, LearningTopic topic, LearnMode mode, LearnSessionRequest request) {
