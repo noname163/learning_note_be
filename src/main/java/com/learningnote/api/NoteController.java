@@ -8,8 +8,11 @@ import com.learningnote.api.dto.NoteTagRequest;
 import com.learningnote.api.dto.NotesExportResponse;
 import com.learningnote.api.dto.NotesImportRequest;
 import com.learningnote.api.dto.PageResponse;
+import com.learningnote.api.dto.QuestionRequest;
+import com.learningnote.api.dto.QuestionResponse;
 import com.learningnote.domain.NoteDifficulty;
 import com.learningnote.service.NoteService;
+import com.learningnote.service.QuestionService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -24,9 +27,11 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/notes")
 public class NoteController {
     private final NoteService service;
+    private final QuestionService questionService;
 
-    public NoteController(NoteService service) {
+    public NoteController(NoteService service, QuestionService questionService) {
         this.service = service;
+        this.questionService = questionService;
     }
 
     @GetMapping
@@ -43,6 +48,11 @@ public class NoteController {
     @GetMapping("/{id}")
     NoteResponse get(@PathVariable long id) {
         return service.get(id);
+    }
+
+    @GetMapping("/{id}/questions")
+    java.util.List<QuestionResponse> questions(@PathVariable long id) {
+        return questionService.list(id);
     }
 
     @GetMapping("/export")
@@ -72,6 +82,12 @@ public class NoteController {
     @ResponseStatus(HttpStatus.CREATED)
     NoteResponse create(@Valid @RequestBody NoteRequest request) {
         return service.create(request);
+    }
+
+    @PostMapping("/{id}/questions")
+    @ResponseStatus(HttpStatus.CREATED)
+    QuestionResponse createQuestion(@PathVariable long id, @Valid @RequestBody QuestionRequest request) {
+        return questionService.createForNote(id, request);
     }
 
     @PutMapping("/{id}")

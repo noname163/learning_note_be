@@ -4,16 +4,23 @@ import com.learningnote.api.ResourceNotFoundException;
 import com.learningnote.api.dto.QuestionRequest;
 import com.learningnote.api.dto.QuestionResponse;
 import com.learningnote.api.dto.QuestionReviewRequest;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learningnote.domain.Note;
 import com.learningnote.domain.Question;
+import com.learningnote.domain.QuestionReviewLog;
+import com.learningnote.domain.QuestionType;
 import com.learningnote.domain.User;
 import com.learningnote.repository.NoteRepository;
+import com.learningnote.repository.QuestionReviewLogRepository;
 import com.learningnote.repository.QuestionRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @Transactional
@@ -21,51 +28,71 @@ public class QuestionService {
     private final CurrentUserService currentUser;
     private final NoteRepository notes;
     private final QuestionRepository questions;
+    private final QuestionReviewLogRepository reviewLogs;
+    private final ObjectMapper objectMapper;
 
-    public QuestionService(CurrentUserService currentUser, NoteRepository notes, QuestionRepository questions) {
+    public QuestionService(CurrentUserService currentUser, NoteRepository notes, QuestionRepository questions,
+                           QuestionReviewLogRepository reviewLogs, ObjectMapper objectMapper) {
         this.currentUser = currentUser;
         this.notes = notes;
         this.questions = questions;
+        this.reviewLogs = reviewLogs;
+        this.objectMapper = objectMapper;
     }
 
     public List<QuestionResponse> list(Long noteId) {
         User user = currentUser.user();
         if (noteId != null) note(noteId, user);
-        return questions.findActive(user, noteId).stream().map(QuestionResponse::from).toList();
+        return questions.findActive(user, noteId).stream().map(this::response).toList();
     }
 
     public List<QuestionResponse> reviewToday() {
         User user = currentUser.user();
-        return questions.findDueForReview(user, LocalDate.now()).stream().map(QuestionResponse::from).toList();
+        return questions.findDueForReview(user, LocalDate.now()).stream().map(this::response).toList();
     }
 
     public QuestionResponse get(long id) {
-        return QuestionResponse.from(question(id));
+        return response(question(id));
     }
 
     public QuestionResponse create(QuestionRequest request) {
         User user = currentUser.user();
+        ValidatedQuestion validated = validate(request);
         Note note = note(request.noteId(), user);
-        Question question = new Question(user, note, request.questionText().trim(), request.answer().trim());
-        question.update(request.questionText().trim(), request.answer().trim(), trimToNull(request.hint()), request.difficulty(), request.nextReviewDate());
-        return QuestionResponse.from(questions.save(question));
+        Question question = new Question(user, note, validated.questionText(), validated.answer());
+        apply(question, validated, request);
+        return response(questions.save(question));
+    }
+
+    public QuestionResponse createForNote(long noteId, QuestionRequest request) {
+        return create(withNote(request, noteId));
     }
 
     public QuestionResponse update(long id, QuestionRequest request) {
         User user = currentUser.user();
+        ValidatedQuestion validated = validate(request);
         Note note = note(request.noteId(), user);
         Question question = question(id);
         if (!question.getNote().getId().equals(note.getId())) {
             throw new ResourceNotFoundException("Question not found");
         }
-        question.update(request.questionText().trim(), request.answer().trim(), trimToNull(request.hint()), request.difficulty(), request.nextReviewDate());
-        return QuestionResponse.from(question);
+        apply(question, validated, request);
+        return response(question);
     }
 
     public QuestionResponse review(long id, QuestionReviewRequest request) {
         Question question = question(id);
+        validateReview(question, request);
         question.review(request.rating());
-        return QuestionResponse.from(question);
+        reviewLogs.save(new QuestionReviewLog(
+                question,
+                question.getUser(),
+                request.rating(),
+                trimToNull(request.selectedAnswer()),
+                trimToNull(request.userAnswer()),
+                resolveCorrect(question, request)
+        ));
+        return response(question);
     }
 
     public void delete(long id) {
@@ -82,8 +109,161 @@ public class QuestionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Note not found"));
     }
 
+    private void apply(Question question, ValidatedQuestion validated, QuestionRequest request) {
+        question.update(
+                validated.questionType(),
+                validated.questionText(),
+                validated.answer(),
+                toJson(validated.options()),
+                validated.correctAnswer(),
+                validated.sampleAnswer(),
+                trimToNull(request.explanation()),
+                toJson(validated.gradingCriteria()),
+                validated.frontText(),
+                validated.backText(),
+                trimToNull(request.hint()),
+                request.difficulty(),
+                request.nextReviewDate()
+        );
+    }
+
+    private ValidatedQuestion validate(QuestionRequest request) {
+        if (request.noteId() == null) throw new IllegalArgumentException("Note is required");
+        if (request.questionType() == null) throw new IllegalArgumentException("Question type is required");
+        if (request.difficulty() == null) throw new IllegalArgumentException("Difficulty is required");
+
+        return switch (request.questionType()) {
+            case MULTIPLE_CHOICE -> validateMultipleChoice(request);
+            case ESSAY -> validateEssay(request);
+            case FLASHCARD -> validateFlashcard(request);
+        };
+    }
+
+    private ValidatedQuestion validateMultipleChoice(QuestionRequest request) {
+        String questionText = required(request.questionText(), "Question text is required");
+        List<String> options = cleanList(request.options());
+        if (options.size() < 2) throw new IllegalArgumentException("Multiple choice questions require at least 2 options");
+        String correctAnswer = required(request.correctAnswer(), "Correct answer is required");
+        if (options.stream().noneMatch(option -> option.equals(correctAnswer))) {
+            throw new IllegalArgumentException("Correct answer must be one of the options");
+        }
+        return new ValidatedQuestion(
+                QuestionType.MULTIPLE_CHOICE,
+                questionText,
+                correctAnswer,
+                options,
+                correctAnswer,
+                null,
+                List.of(),
+                null,
+                null
+        );
+    }
+
+    private ValidatedQuestion validateEssay(QuestionRequest request) {
+        String questionText = required(request.questionText(), "Question text is required");
+        String sampleAnswer = trimToNull(request.sampleAnswer());
+        return new ValidatedQuestion(
+                QuestionType.ESSAY,
+                questionText,
+                sampleAnswer == null ? "" : sampleAnswer,
+                List.of(),
+                null,
+                sampleAnswer,
+                cleanList(request.gradingCriteria()),
+                null,
+                null
+        );
+    }
+
+    private ValidatedQuestion validateFlashcard(QuestionRequest request) {
+        String frontText = required(request.frontText(), "Front text is required");
+        String backText = required(request.backText(), "Back text is required");
+        return new ValidatedQuestion(
+                QuestionType.FLASHCARD,
+                trimToNull(request.questionText()) == null ? frontText : trimToNull(request.questionText()),
+                backText,
+                List.of(),
+                null,
+                null,
+                List.of(),
+                frontText,
+                backText
+        );
+    }
+
+    private void validateReview(Question question, QuestionReviewRequest request) {
+        if (request.rating() == null) throw new IllegalArgumentException("Rating is required");
+        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE
+                && trimToNull(request.selectedAnswer()) != null
+                && question.getOptionsJson() != null
+                && parseJson(question.getOptionsJson()).stream().noneMatch(option -> option.equals(request.selectedAnswer().trim()))) {
+            throw new IllegalArgumentException("Selected answer must be one of the options");
+        }
+    }
+
+    private Boolean resolveCorrect(Question question, QuestionReviewRequest request) {
+        if (request.isCorrect() != null) return request.isCorrect();
+        String selectedAnswer = trimToNull(request.selectedAnswer());
+        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE && selectedAnswer != null) {
+            return Objects.equals(selectedAnswer, question.getCorrectAnswer());
+        }
+        return null;
+    }
+
+    private QuestionResponse response(Question question) {
+        return QuestionResponse.from(question, parseJson(question.getOptionsJson()), parseJson(question.getGradingCriteria()));
+    }
+
+    private QuestionRequest withNote(QuestionRequest request, long noteId) {
+        return new QuestionRequest(noteId, request.questionType(), request.questionText(), request.answer(), request.options(),
+                request.correctAnswer(), request.sampleAnswer(), request.explanation(), request.gradingCriteria(),
+                request.frontText(), request.backText(), request.hint(), request.difficulty(), request.nextReviewDate());
+    }
+
+    private List<String> cleanList(List<String> values) {
+        if (values == null) return List.of();
+        return values.stream().map(this::trimToNull).filter(Objects::nonNull).toList();
+    }
+
+    private String required(String value, String message) {
+        String trimmed = trimToNull(value);
+        if (trimmed == null) throw new IllegalArgumentException(message);
+        return trimmed;
+    }
+
+    private String toJson(List<String> values) {
+        if (values == null || values.isEmpty()) return null;
+        try {
+            return objectMapper.writeValueAsString(values);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Invalid question list field");
+        }
+    }
+
+    private List<String> parseJson(String value) {
+        if (value == null || value.isBlank()) return List.of();
+        try {
+            return objectMapper.readValue(value, new TypeReference<>() {});
+        } catch (JsonProcessingException e) {
+            return List.of();
+        }
+    }
+
     private String trimToNull(String value) {
         if (value == null || value.trim().isEmpty()) return null;
         return value.trim();
     }
+
+    private record ValidatedQuestion(
+            QuestionType questionType,
+            String questionText,
+            String answer,
+            List<String> options,
+            String correctAnswer,
+            String sampleAnswer,
+            List<String> gradingCriteria,
+            String frontText,
+            String backText
+    ) {}
 }

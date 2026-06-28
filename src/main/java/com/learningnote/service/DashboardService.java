@@ -5,11 +5,13 @@ import com.learningnote.api.dto.NoteResponse;
 import com.learningnote.api.dto.QuestionResponse;
 import com.learningnote.api.dto.SkillCategorySummary;
 import com.learningnote.domain.NoteDifficulty;
+import com.learningnote.domain.QuestionType;
 import com.learningnote.domain.SkillStatus;
 import com.learningnote.domain.TopicStatus;
 import com.learningnote.domain.User;
 import com.learningnote.repository.NoteRepository;
 import com.learningnote.repository.QuestionRepository;
+import com.learningnote.repository.QuestionReviewLogRepository;
 import com.learningnote.repository.SkillRepository;
 import com.learningnote.repository.StudyLogRepository;
 import com.learningnote.repository.TopicRepository;
@@ -30,15 +32,17 @@ public class DashboardService {
     private final TopicRepository topics;
     private final NoteRepository notes;
     private final QuestionRepository questions;
+    private final QuestionReviewLogRepository reviewLogs;
     private final SkillRepository skills;
     private final StudyLogRepository studyLogs;
 
     public DashboardService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes,
-            QuestionRepository questions, SkillRepository skills, StudyLogRepository studyLogs) {
+            QuestionRepository questions, QuestionReviewLogRepository reviewLogs, SkillRepository skills, StudyLogRepository studyLogs) {
         this.currentUser = currentUser;
         this.topics = topics;
         this.notes = notes;
         this.questions = questions;
+        this.reviewLogs = reviewLogs;
         this.skills = skills;
         this.studyLogs = studyLogs;
     }
@@ -47,11 +51,19 @@ public class DashboardService {
         User user = currentUser.user();
         LocalDate today = LocalDate.now();
         LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        long answeredReviews = reviewLogs.countAnswered(user);
+        Integer reviewAccuracy = answeredReviews == 0
+                ? null
+                : Math.round((reviewLogs.countCorrect(user) * 100f) / answeredReviews);
 
         return new DashboardSummaryResponse(
                 topics.countByUserAndDeletedFalse(user),
                 notes.countByUserAndDeletedFalse(user),
                 questions.countByUserAndDeletedFalseAndNextReviewDateLessThanEqual(user, today),
+                questions.countByUserAndDeletedFalseAndQuestionType(user, QuestionType.MULTIPLE_CHOICE),
+                questions.countByUserAndDeletedFalseAndQuestionType(user, QuestionType.ESSAY),
+                questions.countByUserAndDeletedFalseAndQuestionType(user, QuestionType.FLASHCARD),
+                reviewAccuracy,
                 skills.countByUserAndDeletedFalse(user),
                 skills.countByUserAndDeletedFalseAndStatus(user, SkillStatus.DONE),
                 studyLogs.sumMinutes(user, today, today),
@@ -60,7 +72,8 @@ public class DashboardService {
                 notesByDifficulty(user),
                 skillsByCategory(user),
                 notes.findTop5ByUserAndDeletedFalseOrderByUpdatedAtDesc(user).stream().map(NoteResponse::from).toList(),
-                questions.findDueForReview(user, today).stream().limit(5).map(QuestionResponse::from).toList()
+                questions.findDueForReview(user, today).stream().limit(5).map(QuestionResponse::from).toList(),
+                reviewLogs.findHardestQuestions(user).stream().limit(5).map(QuestionResponse::from).toList()
         );
     }
 

@@ -31,6 +31,30 @@ public class Question extends BaseEntity {
     @Column(nullable = false)
     private String answer;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "question_type", nullable = false)
+    private QuestionType questionType = QuestionType.FLASHCARD;
+
+    @Column(name = "options_json")
+    private String optionsJson;
+
+    @Column(name = "correct_answer")
+    private String correctAnswer;
+
+    @Column(name = "sample_answer")
+    private String sampleAnswer;
+
+    private String explanation;
+
+    @Column(name = "grading_criteria")
+    private String gradingCriteria;
+
+    @Column(name = "front_text")
+    private String frontText;
+
+    @Column(name = "back_text")
+    private String backText;
+
     private String hint;
 
     @Enumerated(EnumType.STRING)
@@ -66,6 +90,25 @@ public class Question extends BaseEntity {
         this.nextReviewDate = nextReviewDate == null ? LocalDate.now() : nextReviewDate;
     }
 
+    public void update(QuestionType questionType, String questionText, String answer, String optionsJson,
+                       String correctAnswer, String sampleAnswer, String explanation, String gradingCriteria,
+                       String frontText, String backText, String hint, QuestionDifficulty difficulty,
+                       LocalDate nextReviewDate) {
+        this.questionType = questionType == null ? QuestionType.FLASHCARD : questionType;
+        this.questionText = questionText;
+        this.answer = answer;
+        this.optionsJson = optionsJson;
+        this.correctAnswer = correctAnswer;
+        this.sampleAnswer = sampleAnswer;
+        this.explanation = explanation;
+        this.gradingCriteria = gradingCriteria;
+        this.frontText = frontText;
+        this.backText = backText;
+        this.hint = hint;
+        this.difficulty = difficulty == null ? QuestionDifficulty.MEDIUM : difficulty;
+        this.nextReviewDate = nextReviewDate == null ? LocalDate.now() : nextReviewDate;
+    }
+
     public void review(ReviewRating rating) {
         int days = switch (rating) {
             case AGAIN -> 0;
@@ -86,6 +129,14 @@ public class Question extends BaseEntity {
     public Note getNote() { return note; }
     public String getQuestionText() { return questionText; }
     public String getAnswer() { return answer; }
+    public QuestionType getQuestionType() { return questionType; }
+    public String getOptionsJson() { return optionsJson; }
+    public String getCorrectAnswer() { return correctAnswer; }
+    public String getSampleAnswer() { return sampleAnswer; }
+    public String getExplanation() { return explanation; }
+    public String getGradingCriteria() { return gradingCriteria; }
+    public String getFrontText() { return frontText; }
+    public String getBackText() { return backText; }
     public String getHint() { return hint; }
     public QuestionDifficulty getDifficulty() { return difficulty; }
     public LocalDate getNextReviewDate() { return nextReviewDate; }
