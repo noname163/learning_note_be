@@ -53,7 +53,7 @@ public class SecurityConfig {
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean
-    CorsConfigurationSource corsConfigurationSource(@Value("${app.cors-allowed-origins:http://localhost:5173}") String allowedOrigins) {
+    CorsConfigurationSource corsConfigurationSource(@Value("${app.cors-allowed-origins:http://140.245.43.251:8000}") String allowedOrigins) {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
