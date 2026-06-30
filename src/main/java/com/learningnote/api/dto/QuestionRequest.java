@@ -31,6 +31,14 @@ public record QuestionRequest(
 
         List<String> gradingCriteria,
 
+        List<String> keyPoints,
+
+        List<String> commonMistakes,
+
+        List<String> relatedTopics,
+
+        List<String> interviewTips,
+
         String frontText,
 
         String backText,

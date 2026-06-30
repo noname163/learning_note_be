@@ -37,7 +37,7 @@ class QuestionServiceTest {
         when(currentUser.user()).thenReturn(user);
 
         assertThatThrownBy(() -> service.create(new QuestionRequest(null, 12L, 12L, QuestionType.FLASHCARD, null, null, null,
-                null, null, null, null, "Q", "A", null, QuestionDifficulty.MEDIUM, null)))
+                null, null, null, null, null, null, null, null, "Q", "A", null, QuestionDifficulty.MEDIUM, null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Topic is required");
 

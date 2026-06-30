@@ -38,7 +38,8 @@ class QuestionControllerIntegrationTest {
     void reviewTodayReturnsDueQuestions() throws Exception {
         var response = new QuestionResponse(1L, 2L, 4L, "Topic", 3L, "Note", 3L, "Note",
                 QuestionSourceType.NOTE, QuestionReviewStatus.ACTIVE, QuestionType.FLASHCARD, "What?", "Answer",
-                List.of(), null, null, null, List.of(), "What?", "Answer", null, QuestionDifficulty.HARD,
+                List.of(), null, null, null, List.of(), List.of(), List.of(), List.of(), List.of(),
+                "What?", "Answer", null, QuestionDifficulty.HARD,
                 LocalDate.now(), 0, null, null, OffsetDateTime.now(), OffsetDateTime.now(), false);
         when(service.reviewToday()).thenReturn(List.of(response));
 

@@ -14,8 +14,8 @@ class QuestionCsvParserTest {
 
     @Test
     void parsesCsvWithUtf8Bom() {
-        String csv = "\uFEFFquestionType,difficulty,questionText,options,correctAnswer,explanation,sampleAnswer,gradingCriteria,frontText,backText,hint,tags\n"
-                + "MULTIPLE_CHOICE,EASY,What is equals()?,Reference equality|Logical equality,Logical equality,,,,,,java|equals\n";
+        String csv = "\uFEFFquestionType,difficulty,questionText,options,correctAnswer,explanation,sampleAnswer,gradingCriteria,keyPoints,commonMistakes,relatedTopics,interviewTips,frontText,backText,hint,tags\n"
+                + "MULTIPLE_CHOICE,EASY,What is equals()?,Reference equality|Logical equality,Logical equality,,,,,,,,,,java|equals\n";
 
         var items = parser.parse(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)));
 

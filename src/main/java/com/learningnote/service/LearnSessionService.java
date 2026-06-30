@@ -378,7 +378,13 @@ public class LearnSessionService {
     }
 
     private QuestionResponse response(Question question) {
-        return QuestionResponse.from(question, parseJson(question.getOptionsJson()), parseJson(question.getGradingCriteria()));
+        List<String> gradingCriteria = parseJson(question.getGradingCriteria());
+        List<String> keyPoints = parseJson(question.getKeyPointsJson());
+        return QuestionResponse.from(question, parseJson(question.getOptionsJson()), gradingCriteria,
+                keyPoints.isEmpty() ? gradingCriteria : keyPoints,
+                parseJson(question.getCommonMistakesJson()),
+                parseJson(question.getRelatedTopicsJson()),
+                parseJson(question.getInterviewTipsJson()));
     }
 
     private List<String> parseJson(String value) {

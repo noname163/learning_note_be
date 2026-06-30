@@ -176,6 +176,10 @@ public class QuestionService {
                 validated.sampleAnswer(),
                 trimToNull(request.explanation()),
                 toJson(validated.gradingCriteria()),
+                toJson(validated.keyPoints()),
+                toJson(validated.commonMistakes()),
+                toJson(validated.relatedTopics()),
+                toJson(validated.interviewTips()),
                 validated.frontText(),
                 validated.backText(),
                 trimToNull(request.hint()),
@@ -204,14 +208,19 @@ public class QuestionService {
             throw new IllegalArgumentException("Correct answer must be one of the options");
         }
         return new ValidatedQuestion(QuestionType.MULTIPLE_CHOICE, questionText, correctAnswer, options,
-                correctAnswer, null, List.of(), null, null);
+                correctAnswer, null, List.of(), List.of(), cleanList(request.commonMistakes()),
+                cleanList(request.relatedTopics()), List.of(), null, null);
     }
 
     private ValidatedQuestion validateEssay(QuestionRequest request) {
         String questionText = required(request.questionText(), "Question text is required");
         String sampleAnswer = trimToNull(request.sampleAnswer());
+        List<String> keyPoints = cleanList(request.keyPoints());
+        if (keyPoints.isEmpty()) keyPoints = cleanList(request.gradingCriteria());
         return new ValidatedQuestion(QuestionType.ESSAY, questionText, sampleAnswer == null ? "" : sampleAnswer,
-                List.of(), null, sampleAnswer, cleanList(request.gradingCriteria()), null, null);
+                List.of(), null, sampleAnswer, keyPoints, keyPoints,
+                cleanList(request.commonMistakes()), cleanList(request.relatedTopics()),
+                cleanList(request.interviewTips()), null, null);
     }
 
     private ValidatedQuestion validateFlashcard(QuestionRequest request) {
@@ -219,7 +228,8 @@ public class QuestionService {
         String backText = required(request.backText(), "Back text is required");
         return new ValidatedQuestion(QuestionType.FLASHCARD,
                 trimToNull(request.questionText()) == null ? frontText : trimToNull(request.questionText()),
-                backText, List.of(), null, null, List.of(), frontText, backText);
+                backText, List.of(), null, null, List.of(), List.of(), List.of(),
+                cleanList(request.relatedTopics()), cleanList(request.interviewTips()), frontText, backText);
     }
 
     private void validateReview(Question question, QuestionReviewRequest request) {
@@ -245,7 +255,13 @@ public class QuestionService {
     }
 
     private QuestionResponse response(Question question) {
-        return QuestionResponse.from(question, parseJson(question.getOptionsJson()), parseJson(question.getGradingCriteria()));
+        List<String> gradingCriteria = parseJson(question.getGradingCriteria());
+        List<String> keyPoints = parseJson(question.getKeyPointsJson());
+        return QuestionResponse.from(question, parseJson(question.getOptionsJson()), gradingCriteria,
+                keyPoints.isEmpty() ? gradingCriteria : keyPoints,
+                parseJson(question.getCommonMistakesJson()),
+                parseJson(question.getRelatedTopicsJson()),
+                parseJson(question.getInterviewTipsJson()));
     }
 
     private List<String> cleanList(List<String> values) {
@@ -292,6 +308,10 @@ public class QuestionService {
             String correctAnswer,
             String sampleAnswer,
             List<String> gradingCriteria,
+            List<String> keyPoints,
+            List<String> commonMistakes,
+            List<String> relatedTopics,
+            List<String> interviewTips,
             String frontText,
             String backText
     ) {}
