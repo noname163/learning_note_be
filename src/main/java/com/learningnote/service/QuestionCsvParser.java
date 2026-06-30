@@ -27,6 +27,7 @@ public class QuestionCsvParser {
         } catch (IOException e) {
             throw new IllegalArgumentException("Cannot read CSV file");
         }
+        content = stripBom(content);
         List<List<String>> rows = parseRows(content);
         if (rows.isEmpty()) return List.of();
         List<String> header = rows.get(0).stream().map(String::trim).toList();
@@ -121,5 +122,12 @@ public class QuestionCsvParser {
     private String blankToNull(String value) {
         if (value == null || value.trim().isEmpty()) return null;
         return value.trim();
+    }
+
+    private String stripBom(String content) {
+        if (content != null && !content.isEmpty() && content.charAt(0) == '\uFEFF') {
+            return content.substring(1);
+        }
+        return content;
     }
 }
