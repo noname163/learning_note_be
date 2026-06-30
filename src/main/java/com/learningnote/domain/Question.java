@@ -57,6 +57,18 @@ public class Question extends BaseEntity {
     @Column(name = "grading_criteria")
     private String gradingCriteria;
 
+    @Column(name = "key_points_json")
+    private String keyPointsJson;
+
+    @Column(name = "common_mistakes_json")
+    private String commonMistakesJson;
+
+    @Column(name = "related_topics_json")
+    private String relatedTopicsJson;
+
+    @Column(name = "interview_tips_json")
+    private String interviewTipsJson;
+
     @Column(name = "front_text")
     private String frontText;
 
@@ -125,7 +137,8 @@ public class Question extends BaseEntity {
 
     public void update(QuestionType questionType, String questionText, String answer, String optionsJson,
                        String correctAnswer, String sampleAnswer, String explanation, String gradingCriteria,
-                       String frontText, String backText, String hint, QuestionDifficulty difficulty,
+                       String keyPointsJson, String commonMistakesJson, String relatedTopicsJson,
+                       String interviewTipsJson, String frontText, String backText, String hint, QuestionDifficulty difficulty,
                        LocalDate nextReviewDate) {
         this.questionType = questionType == null ? QuestionType.FLASHCARD : questionType;
         this.questionText = questionText;
@@ -135,6 +148,10 @@ public class Question extends BaseEntity {
         this.sampleAnswer = sampleAnswer;
         this.explanation = explanation;
         this.gradingCriteria = gradingCriteria;
+        this.keyPointsJson = keyPointsJson;
+        this.commonMistakesJson = commonMistakesJson;
+        this.relatedTopicsJson = relatedTopicsJson;
+        this.interviewTipsJson = interviewTipsJson;
         this.frontText = frontText;
         this.backText = backText;
         this.hint = hint;
@@ -191,6 +208,10 @@ public class Question extends BaseEntity {
     public String getSampleAnswer() { return sampleAnswer; }
     public String getExplanation() { return explanation; }
     public String getGradingCriteria() { return gradingCriteria; }
+    public String getKeyPointsJson() { return keyPointsJson; }
+    public String getCommonMistakesJson() { return commonMistakesJson; }
+    public String getRelatedTopicsJson() { return relatedTopicsJson; }
+    public String getInterviewTipsJson() { return interviewTipsJson; }
     public String getFrontText() { return frontText; }
     public String getBackText() { return backText; }
     public String getHint() { return hint; }

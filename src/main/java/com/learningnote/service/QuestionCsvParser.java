@@ -17,7 +17,8 @@ import java.util.Map;
 public class QuestionCsvParser {
     private static final List<String> HEADERS = List.of(
             "questionType", "difficulty", "questionText", "options", "correctAnswer", "explanation",
-            "sampleAnswer", "gradingCriteria", "frontText", "backText", "hint", "tags"
+            "sampleAnswer", "gradingCriteria", "keyPoints", "commonMistakes", "relatedTopics", "interviewTips",
+            "frontText", "backText", "hint", "tags"
     );
 
     public List<QuestionImportItemDto> parse(InputStream inputStream) {
@@ -53,6 +54,10 @@ public class QuestionCsvParser {
                     blankToNull(values.get("explanation")),
                     blankToNull(values.get("sampleAnswer")),
                     split(values.get("gradingCriteria")),
+                    split(values.get("keyPoints")),
+                    split(values.get("commonMistakes")),
+                    split(values.get("relatedTopics")),
+                    split(values.get("interviewTips")),
                     blankToNull(values.get("frontText")),
                     blankToNull(values.get("backText")),
                     blankToNull(values.get("hint")),

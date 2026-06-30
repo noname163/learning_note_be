@@ -29,6 +29,10 @@ public record QuestionResponse(
         String sampleAnswer,
         String explanation,
         List<String> gradingCriteria,
+        List<String> keyPoints,
+        List<String> commonMistakes,
+        List<String> relatedTopics,
+        List<String> interviewTips,
         String frontText,
         String backText,
         String hint,
@@ -42,10 +46,16 @@ public record QuestionResponse(
         boolean isDeleted
 ) {
     public static QuestionResponse from(Question question) {
-        return from(question, List.of(), List.of());
+        return from(question, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     public static QuestionResponse from(Question question, List<String> options, List<String> gradingCriteria) {
+        return from(question, options, gradingCriteria, gradingCriteria, List.of(), List.of(), List.of());
+    }
+
+    public static QuestionResponse from(Question question, List<String> options, List<String> gradingCriteria,
+                                        List<String> keyPoints, List<String> commonMistakes,
+                                        List<String> relatedTopics, List<String> interviewTips) {
         return new QuestionResponse(
                 question.getId(),
                 question.getUser().getId(),
@@ -65,6 +75,10 @@ public record QuestionResponse(
                 question.getSampleAnswer(),
                 question.getExplanation(),
                 gradingCriteria,
+                keyPoints.isEmpty() ? gradingCriteria : keyPoints,
+                commonMistakes,
+                relatedTopics,
+                interviewTips,
                 question.getFrontText(),
                 question.getBackText(),
                 question.getHint(),

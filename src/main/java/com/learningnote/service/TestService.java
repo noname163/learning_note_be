@@ -268,9 +268,15 @@ public class TestService {
 
     private TestItemResponse itemResponse(TestItem item) {
         Question question = item.getQuestion();
+        List<String> gradingCriteria = parseList(question.getGradingCriteria());
+        List<String> keyPoints = parseList(question.getKeyPointsJson());
         QuestionResponse questionResponse = QuestionResponse.from(question,
                 parseList(question.getOptionsJson()),
-                parseList(question.getGradingCriteria()));
+                gradingCriteria,
+                keyPoints.isEmpty() ? gradingCriteria : keyPoints,
+                parseList(question.getCommonMistakesJson()),
+                parseList(question.getRelatedTopicsJson()),
+                parseList(question.getInterviewTipsJson()));
         return TestItemResponse.from(item, questionResponse);
     }
 
