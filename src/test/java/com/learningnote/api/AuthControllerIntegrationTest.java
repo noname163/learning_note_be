@@ -1,6 +1,7 @@
 package com.learningnote.api;
 
 import com.learningnote.repository.UserRepository;
+import com.learningnote.logging.StructuredLogWriter;
 import com.learningnote.security.JwtService;
 import com.learningnote.service.CurrentUserService;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ class AuthControllerIntegrationTest {
     @MockBean CurrentUserService currentUser;
     @MockBean JwtService jwt;
     @MockBean PasswordEncoder passwordEncoder;
+    @MockBean StructuredLogWriter structuredLogWriter;
 
     @Test
     void registerValidationUsesStandardErrorResponse() throws Exception {
@@ -30,11 +32,12 @@ class AuthControllerIntegrationTest {
                         .contentType("application/json")
                         .content("{\"email\":\"bad\",\"password\":\"short\",\"displayName\":\"A\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.status").value("ERROR"))
                 .andExpect(jsonPath("$.message").value("Validation failed"))
-                .andExpect(jsonPath("$.errors.email").exists())
-                .andExpect(jsonPath("$.errors.password").exists())
-                .andExpect(jsonPath("$.errors.displayName").exists())
-                .andExpect(jsonPath("$.path").value("/api/auth/register"));
+                .andExpect(jsonPath("$.data.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.data.errors.email").exists())
+                .andExpect(jsonPath("$.data.errors.password").exists())
+                .andExpect(jsonPath("$.data.errors.displayName").exists())
+                .andExpect(jsonPath("$.data.path").value("/api/auth/register"));
     }
 }

@@ -5,11 +5,15 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learningnote.api.dto.ApiResponse;
+import com.learningnote.api.dto.TraceHeaders;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.slf4j.MDC;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -33,15 +37,15 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain chain(HttpSecurity http, JwtFilter jwtFilter) throws Exception {
+    SecurityFilterChain chain(HttpSecurity http, JwtFilter jwtFilter, ObjectMapper objectMapper) throws Exception {
         return http.csrf(csrf -> csrf.disable())
                 .cors(cors -> {})
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) -> {
                     response.setStatus(HttpStatus.UNAUTHORIZED.value());
                     response.setContentType("application/json");
-                    response.getWriter().write("{\"code\":\"AUTHENTICATION_REQUIRED\",\"message\":\"Authentication is required\",\"path\":\""
-                            + request.getRequestURI() + "\"}");
+                    response.getWriter().write(objectMapper.writeValueAsString(
+                            ApiResponse.error("Authentication is required", null, null)));
                 }))
                 .authorizeHttpRequests(auth -> auth.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/logout").permitAll()
                         .anyRequest().authenticated())
@@ -59,7 +63,9 @@ public class SecurityConfig {
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty())
                 .toList());
-        config.setAllowedHeaders(List.of("Content-Type", HttpHeaders.AUTHORIZATION));
+        config.setAllowedHeaders(List.of("Content-Type", HttpHeaders.AUTHORIZATION,
+                TraceHeaders.REQUEST_ID_HEADER, TraceHeaders.TRACE_ID_HEADER));
+        config.setExposedHeaders(List.of(TraceHeaders.REQUEST_ID_HEADER, TraceHeaders.TRACE_ID_HEADER));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
@@ -84,8 +90,10 @@ class JwtFilter extends OncePerRequestFilter {
                 long userId = jwt.userId(token);
                 var authentication = new UsernamePasswordAuthenticationToken(userId, null, AuthorityUtils.NO_AUTHORITIES);
                 org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(authentication);
+                MDC.put(TraceHeaders.USER_ID_MDC, String.valueOf(userId));
             } catch (Exception ignored) {
                 org.springframework.security.core.context.SecurityContextHolder.clearContext();
+                MDC.remove(TraceHeaders.USER_ID_MDC);
             }
         }
         chain.doFilter(request, response);

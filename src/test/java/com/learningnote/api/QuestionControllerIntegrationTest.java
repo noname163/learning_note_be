@@ -5,6 +5,7 @@ import com.learningnote.domain.QuestionDifficulty;
 import com.learningnote.domain.QuestionReviewStatus;
 import com.learningnote.domain.QuestionSourceType;
 import com.learningnote.domain.QuestionType;
+import com.learningnote.logging.StructuredLogWriter;
 import com.learningnote.security.JwtService;
 import com.learningnote.service.QuestionImportService;
 import com.learningnote.service.QuestionService;
@@ -33,6 +34,7 @@ class QuestionControllerIntegrationTest {
     @MockBean QuestionImportService importService;
     @MockBean QuestionTemplateService templateService;
     @MockBean JwtService jwtService;
+    @MockBean StructuredLogWriter structuredLogWriter;
 
     @Test
     void reviewTodayReturnsDueQuestions() throws Exception {
@@ -45,7 +47,8 @@ class QuestionControllerIntegrationTest {
 
         mvc.perform(get("/api/questions/review-today"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].questionText").value("What?"))
-                .andExpect(jsonPath("$[0].noteTitle").value("Note"));
+                .andExpect(jsonPath("$.status").value("SUCCESS"))
+                .andExpect(jsonPath("$.data[0].questionText").value("What?"))
+                .andExpect(jsonPath("$.data[0].noteTitle").value("Note"));
     }
 }

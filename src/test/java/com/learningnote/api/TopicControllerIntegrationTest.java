@@ -3,6 +3,7 @@ package com.learningnote.api;
 import com.learningnote.api.dto.TopicResponse;
 import com.learningnote.domain.TopicPriority;
 import com.learningnote.domain.TopicStatus;
+import com.learningnote.logging.StructuredLogWriter;
 import com.learningnote.security.JwtService;
 import com.learningnote.service.QuestionImportService;
 import com.learningnote.service.QuestionService;
@@ -35,6 +36,7 @@ class TopicControllerIntegrationTest {
     @MockBean QuestionImportService importService;
     @MockBean QuestionTemplateService templateService;
     @MockBean JwtService jwtService;
+    @MockBean StructuredLogWriter structuredLogWriter;
 
     @Test
     void searchReturnsStandardPaginationResponse() throws Exception {
@@ -45,9 +47,10 @@ class TopicControllerIntegrationTest {
 
         mvc.perform(get("/api/topics?q=spring&priority=HIGH&status=LEARNING"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].title").value("Spring"))
-                .andExpect(jsonPath("$.page").value(0))
-                .andExpect(jsonPath("$.size").value(10))
-                .andExpect(jsonPath("$.totalElements").value(1));
+                .andExpect(jsonPath("$.status").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.content[0].title").value("Spring"))
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(10))
+                .andExpect(jsonPath("$.data.totalElements").value(1));
     }
 }

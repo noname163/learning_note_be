@@ -2,6 +2,7 @@ package com.learningnote.api;
 
 import com.learningnote.api.dto.NoteResponse;
 import com.learningnote.domain.NoteDifficulty;
+import com.learningnote.logging.StructuredLogWriter;
 import com.learningnote.security.JwtService;
 import com.learningnote.service.NoteService;
 import com.learningnote.service.QuestionImportService;
@@ -34,6 +35,7 @@ class NoteControllerIntegrationTest {
     @MockBean QuestionImportService importService;
     @MockBean QuestionTemplateService templateService;
     @MockBean JwtService jwtService;
+    @MockBean StructuredLogWriter structuredLogWriter;
 
     @Test
     void searchReturnsStandardPaginationResponse() throws Exception {
@@ -44,9 +46,10 @@ class NoteControllerIntegrationTest {
 
         mvc.perform(get("/api/notes?q=java&difficulty=MEDIUM"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].title").value("Note"))
-                .andExpect(jsonPath("$.content[0].topicTitle").value("Topic"))
-                .andExpect(jsonPath("$.page").value(0))
-                .andExpect(jsonPath("$.totalElements").value(1));
+                .andExpect(jsonPath("$.status").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.content[0].title").value("Note"))
+                .andExpect(jsonPath("$.data.content[0].topicTitle").value("Topic"))
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.totalElements").value(1));
     }
 }
