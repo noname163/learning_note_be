@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.context.MessageSource;
+import org.springframework.context.NoSuchMessageException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -15,14 +17,17 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
     private final StructuredLogWriter logs;
+    private final MessageSource messages;
 
-    public ApiExceptionHandler(StructuredLogWriter logs) {
+    public ApiExceptionHandler(StructuredLogWriter logs, MessageSource messages) {
         this.logs = logs;
+        this.messages = messages;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -67,10 +72,28 @@ public class ApiExceptionHandler {
     private ResponseEntity<ApiResponse<Object>> response(HttpStatus status, String code, String message,
                                                          Map<String, String> errors, HttpServletRequest request,
                                                          Throwable throwable) {
+        String messageCode = messageCode(code, message);
+        String localizedMessage = localizedMessage(messageCode, message, request.getLocale());
         Object data = errors == null || errors.isEmpty() ? null : Map.of("code", code, "errors", errors, "path", request.getRequestURI());
         long executionTimeMs = executionTimeMs(request);
         logs.errorOnce(request, functionName(request), ObjectIdExtractor.fromRequest(request), executionTimeMs, throwable);
-        return ResponseEntity.status(status).body(ApiResponse.error(message, data, ObjectIdExtractor.fromRequest(request)));
+        return ResponseEntity.status(status).body(ApiResponse.error(messageCode, localizedMessage, data, ObjectIdExtractor.fromRequest(request)));
+    }
+
+    private String messageCode(String code, String message) {
+        if ("NOT_FOUND".equals(code) && "Template not found".equals(message)) return "templates.errors.notFound";
+        if ("BAD_REQUEST".equals(code) && "Archived template cannot be default".equals(message)) return "templates.errors.archivedTemplateCannotBeDefault";
+        if ("BAD_REQUEST".equals(code) && "Archived template cannot be applied".equals(message)) return "templates.errors.archivedTemplateCannotBeApplied";
+        if ("BAD_REQUEST".equals(code) && "Archived template cannot be used".equals(message)) return "templates.errors.archivedTemplateCannotBeUsed";
+        return "api.errors." + code.toLowerCase(Locale.ROOT).replace('_', '.');
+    }
+
+    private String localizedMessage(String messageCode, String fallback, Locale locale) {
+        try {
+            return messages.getMessage(messageCode, null, fallback, locale);
+        } catch (NoSuchMessageException exception) {
+            return fallback;
+        }
     }
 
     private long executionTimeMs(HttpServletRequest request) {
