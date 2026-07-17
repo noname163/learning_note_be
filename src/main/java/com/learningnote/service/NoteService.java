@@ -36,13 +36,15 @@ public class NoteService {
     private final NoteRepository notes;
     private final TagService tagService;
     private final ObjectMapper objectMapper;
+    private final TemplateService templateService;
 
-    public NoteService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes, TagService tagService, ObjectMapper objectMapper) {
+    public NoteService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes, TagService tagService, ObjectMapper objectMapper, TemplateService templateService) {
         this.currentUser = currentUser;
         this.topics = topics;
         this.notes = notes;
         this.tagService = tagService;
         this.objectMapper = objectMapper;
+        this.templateService = templateService;
     }
 
     public Page<NoteResponse> search(String q, Long topicId, Long tagId, NoteDifficulty difficulty, Pageable pageable) {
@@ -59,7 +61,9 @@ public class NoteService {
         Note note = new Note(user, topic, request.title().trim());
         note.update(topic, request.title().trim(), request.content(), request.difficulty(), request.sourceUrl(), request.summary());
         note.setTags(tagService.findOrCreateAll(user, request.tags()));
-        return NoteResponse.from(notes.save(note));
+        Note saved = notes.save(note);
+        templateService.recordUsage(request.templateId(), com.learningnote.domain.TemplateType.NOTE);
+        return NoteResponse.from(saved);
     }
 
     public NoteResponse update(long noteId, NoteRequest request) {
@@ -155,6 +159,10 @@ public class NoteService {
     private Note note(long noteId) {
         return notes.findByIdAndUserAndDeletedFalse(noteId, currentUser.user())
                 .orElseThrow(() -> new ResourceNotFoundException("Note not found"));
+    }
+
+    public com.learningnote.api.dto.TemplateResponse createTemplate(long noteId, com.learningnote.api.dto.CreateTemplateFromExistingRequest request) {
+        return templateService.createFromNote(note(noteId), request);
     }
 
     private LearningTopic topic(long topicId) {

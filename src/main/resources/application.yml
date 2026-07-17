@@ -1,4 +1,6 @@
 spring:
+  application:
+    name: "learning note backend"
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/learning_notes}
     username: ${DATABASE_USERNAME:learning}

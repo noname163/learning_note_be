@@ -9,6 +9,7 @@
     </parent>
     <groupId>com.learningnote</groupId>
     <artifactId>learning-note-api</artifactId>
+    <name>learning note backend</name>
     <version>0.1.0</version>
     <properties>
         <java.version>17</java.version>

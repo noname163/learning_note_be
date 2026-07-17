@@ -1,6 +1,6 @@
 <configuration>
     <springProperty scope="context" name="LOG_PATH" source="logging.file.path" defaultValue="/var/log/learning-notes"/>
-    <property name="APP_NAME" value="learning-notes"/>
+    <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="learning note backend"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
