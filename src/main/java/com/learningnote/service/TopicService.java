@@ -36,9 +36,7 @@ public class TopicService {
     public TopicResponse create(TopicRequest request) {
         LearningTopic topic = new LearningTopic(currentUser.user(), request.title().trim());
         topic.update(request.title().trim(), request.description(), request.priority(), request.status(), request.targetDate());
-        LearningTopic saved = topics.save(topic);
-        templateService.recordUsage(request.templateId(), com.learningnote.domain.TemplateType.TOPIC);
-        return TopicResponse.from(saved);
+        return TopicResponse.from(topics.save(topic));
     }
 
     public TopicResponse update(long topicId, TopicRequest request) {
