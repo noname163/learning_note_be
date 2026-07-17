@@ -4,6 +4,7 @@ import java.time.Instant;
 
 public class ApiResponse<T> implements LoggableResponse {
     private String status;
+    private String messageCode;
     private String message;
     private T data;
     private String objectId;
@@ -14,9 +15,10 @@ public class ApiResponse<T> implements LoggableResponse {
     public ApiResponse() {
     }
 
-    public ApiResponse(String status, String message, T data, String objectId,
+    public ApiResponse(String status, String messageCode, String message, T data, String objectId,
                        String requestId, String traceId, Instant timestamp) {
         this.status = status;
+        this.messageCode = messageCode;
         this.message = message;
         this.data = data;
         this.objectId = objectId;
@@ -26,12 +28,16 @@ public class ApiResponse<T> implements LoggableResponse {
     }
 
     public static <T> ApiResponse<T> success(T data, String message, String objectId) {
-        return new ApiResponse<>("SUCCESS", message, data, objectId,
+        return new ApiResponse<>("SUCCESS", null, message, data, objectId,
                 TraceHeaders.requestId(), TraceHeaders.traceId(), Instant.now());
     }
 
     public static <T> ApiResponse<T> error(String message, T data, String objectId) {
-        return new ApiResponse<>("ERROR", message, data, objectId,
+        return error(null, message, data, objectId);
+    }
+
+    public static <T> ApiResponse<T> error(String messageCode, String message, T data, String objectId) {
+        return new ApiResponse<>("ERROR", messageCode, message, data, objectId,
                 TraceHeaders.requestId(), TraceHeaders.traceId(), Instant.now());
     }
 
@@ -42,6 +48,14 @@ public class ApiResponse<T> implements LoggableResponse {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getMessageCode() {
+        return messageCode;
+    }
+
+    public void setMessageCode(String messageCode) {
+        this.messageCode = messageCode;
     }
 
     @Override
