@@ -21,5 +21,11 @@ public record TopicRequest(
         @NotNull(message = "Status is required")
         TopicStatus status,
 
-        LocalDate targetDate
-) {}
+        LocalDate targetDate,
+
+        Long templateId
+) {
+    public TopicRequest(String title, String description, TopicPriority priority, TopicStatus status, LocalDate targetDate) {
+        this(title, description, priority, status, targetDate, null);
+    }
+}

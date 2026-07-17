@@ -22,5 +22,11 @@ public record NoteRequest(
 
         String sourceUrl,
 
-        List<String> tags
-) {}
+        List<String> tags,
+
+        Long templateId
+) {
+    public NoteRequest(Long topicId, String title, String content, String summary, NoteDifficulty difficulty, String sourceUrl, List<String> tags) {
+        this(topicId, title, content, summary, difficulty, sourceUrl, tags, null);
+    }
+}

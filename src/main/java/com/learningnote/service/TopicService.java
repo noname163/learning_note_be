@@ -17,10 +17,12 @@ import org.springframework.stereotype.Service;
 public class TopicService {
     private final CurrentUserService currentUser;
     private final TopicRepository topics;
+    private final TemplateService templateService;
 
-    public TopicService(CurrentUserService currentUser, TopicRepository topics) {
+    public TopicService(CurrentUserService currentUser, TopicRepository topics, TemplateService templateService) {
         this.currentUser = currentUser;
         this.topics = topics;
+        this.templateService = templateService;
     }
 
     public Page<TopicResponse> search(String q, TopicPriority priority, TopicStatus status, Pageable pageable) {
@@ -34,7 +36,9 @@ public class TopicService {
     public TopicResponse create(TopicRequest request) {
         LearningTopic topic = new LearningTopic(currentUser.user(), request.title().trim());
         topic.update(request.title().trim(), request.description(), request.priority(), request.status(), request.targetDate());
-        return TopicResponse.from(topics.save(topic));
+        LearningTopic saved = topics.save(topic);
+        templateService.recordUsage(request.templateId(), com.learningnote.domain.TemplateType.TOPIC);
+        return TopicResponse.from(saved);
     }
 
     public TopicResponse update(long topicId, TopicRequest request) {
@@ -50,5 +54,9 @@ public class TopicService {
     private LearningTopic topic(long topicId) {
         return topics.findByIdAndUserAndDeletedFalse(topicId, currentUser.user())
                 .orElseThrow(() -> new ResourceNotFoundException("Topic not found"));
+    }
+
+    public com.learningnote.api.dto.TemplateResponse createTemplate(long topicId, com.learningnote.api.dto.CreateTemplateFromExistingRequest request) {
+        return templateService.createFromTopic(topic(topicId), request);
     }
 }

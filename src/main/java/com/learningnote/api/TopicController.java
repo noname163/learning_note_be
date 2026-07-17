@@ -100,6 +100,12 @@ public class TopicController {
         return service.create(request);
     }
 
+    @PostMapping("/{id}/create-template")
+    @ResponseStatus(HttpStatus.CREATED)
+    com.learningnote.api.dto.TemplateResponse createTemplate(@PathVariable long id, @Valid @RequestBody com.learningnote.api.dto.CreateTemplateFromExistingRequest request) {
+        return service.createTemplate(id, request);
+    }
+
     @PutMapping("/{id}")
     TopicResponse update(@PathVariable long id, @Valid @RequestBody TopicRequest request) {
         return service.update(id, request);
