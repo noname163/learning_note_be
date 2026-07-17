@@ -61,9 +61,7 @@ public class NoteService {
         Note note = new Note(user, topic, request.title().trim());
         note.update(topic, request.title().trim(), request.content(), request.difficulty(), request.sourceUrl(), request.summary());
         note.setTags(tagService.findOrCreateAll(user, request.tags()));
-        Note saved = notes.save(note);
-        templateService.recordUsage(request.templateId(), com.learningnote.domain.TemplateType.NOTE);
-        return NoteResponse.from(saved);
+        return NoteResponse.from(notes.save(note));
     }
 
     public NoteResponse update(long noteId, NoteRequest request) {
