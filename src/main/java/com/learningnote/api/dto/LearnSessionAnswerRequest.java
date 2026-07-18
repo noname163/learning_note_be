@@ -6,6 +6,7 @@ public record LearnSessionAnswerRequest(
         ReviewRating rating,
         ReviewRating reviewResult,
         String selectedAnswer,
+        java.util.List<String> selectedAnswers,
         String userAnswer,
         Boolean isCorrect
 ) {}

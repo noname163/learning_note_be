@@ -9,6 +9,7 @@ import com.learningnote.api.dto.QuestionResponse;
 import com.learningnote.api.dto.QuestionReviewRequest;
 import com.learningnote.domain.LearningTopic;
 import com.learningnote.domain.Note;
+import com.learningnote.domain.ChoiceMode;
 import com.learningnote.domain.Question;
 import com.learningnote.domain.QuestionDifficulty;
 import com.learningnote.domain.QuestionReviewLog;
@@ -25,7 +26,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import java.util.LinkedHashSet;
 
 @Service
 @Transactional
@@ -36,16 +40,18 @@ public class QuestionService {
     private final QuestionRepository questions;
     private final QuestionReviewLogRepository reviewLogs;
     private final ObjectMapper objectMapper;
+    private final MultipleChoiceAnswerEvaluator choiceEvaluator;
 
     public QuestionService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes,
                            QuestionRepository questions, QuestionReviewLogRepository reviewLogs,
-                           ObjectMapper objectMapper) {
+                           ObjectMapper objectMapper, MultipleChoiceAnswerEvaluator choiceEvaluator) {
         this.currentUser = currentUser;
         this.topics = topics;
         this.notes = notes;
         this.questions = questions;
         this.reviewLogs = reviewLogs;
         this.objectMapper = objectMapper;
+        this.choiceEvaluator = choiceEvaluator;
     }
 
     public List<QuestionResponse> list(Long noteId) {
@@ -123,6 +129,7 @@ public class QuestionService {
                 question.getUser(),
                 request.rating(),
                 trimToNull(request.selectedAnswer()),
+                toJson(selectedAnswers(request)),
                 trimToNull(request.userAnswer()),
                 resolveCorrect(question, request)
         ));
@@ -172,7 +179,9 @@ public class QuestionService {
                 validated.questionText(),
                 validated.answer(),
                 toJson(validated.options()),
+                validated.choiceMode(),
                 validated.correctAnswer(),
+                toJson(validated.correctAnswers()),
                 validated.sampleAnswer(),
                 trimToNull(request.explanation()),
                 toJson(validated.gradingCriteria()),
@@ -203,12 +212,25 @@ public class QuestionService {
         String questionText = required(request.questionText(), "Question text is required");
         List<String> options = cleanList(request.options());
         if (options.size() < 2) throw new IllegalArgumentException("Multiple choice questions require at least 2 options");
-        String correctAnswer = required(request.correctAnswer(), "Correct answer is required");
-        if (options.stream().noneMatch(option -> option.equals(correctAnswer))) {
-            throw new IllegalArgumentException("Correct answer must be one of the options");
+        ensureNoDuplicates(options, "questions.validation.duplicateOption");
+        ChoiceMode choiceMode = request.choiceMode() == null ? ChoiceMode.SINGLE : request.choiceMode();
+        List<String> correctAnswers = cleanList(request.correctAnswers());
+        if (correctAnswers.isEmpty() && trimToNull(request.correctAnswer()) != null) correctAnswers = List.of(trimToNull(request.correctAnswer()));
+        if (correctAnswers.isEmpty()) throw new IllegalArgumentException("questions.validation.correctAnswerRequired");
+        ensureNoDuplicates(correctAnswers, "questions.validation.duplicateCorrectAnswer");
+        Set<String> optionKeys = normalizedSet(options);
+        if (correctAnswers.stream().map(this::key).anyMatch(answer -> !optionKeys.contains(answer))) {
+            throw new IllegalArgumentException("questions.validation.correctAnswerNotInOptions");
         }
+        if (choiceMode == ChoiceMode.SINGLE && correctAnswers.size() != 1) {
+            throw new IllegalArgumentException("questions.validation.singleChoiceRequiresOneAnswer");
+        }
+        if (choiceMode == ChoiceMode.MULTIPLE && correctAnswers.size() < 2) {
+            throw new IllegalArgumentException("questions.validation.multipleChoiceRequiresMultipleAnswers");
+        }
+        String correctAnswer = correctAnswers.get(0);
         return new ValidatedQuestion(QuestionType.MULTIPLE_CHOICE, questionText, correctAnswer, options,
-                correctAnswer, null, List.of(), List.of(), cleanList(request.commonMistakes()),
+                choiceMode, correctAnswer, correctAnswers, null, List.of(), List.of(), cleanList(request.commonMistakes()),
                 cleanList(request.relatedTopics()), List.of(), null, null);
     }
 
@@ -218,7 +240,7 @@ public class QuestionService {
         List<String> keyPoints = cleanList(request.keyPoints());
         if (keyPoints.isEmpty()) keyPoints = cleanList(request.gradingCriteria());
         return new ValidatedQuestion(QuestionType.ESSAY, questionText, sampleAnswer == null ? "" : sampleAnswer,
-                List.of(), null, sampleAnswer, keyPoints, keyPoints,
+                List.of(), null, null, List.of(), sampleAnswer, keyPoints, keyPoints,
                 cleanList(request.commonMistakes()), cleanList(request.relatedTopics()),
                 cleanList(request.interviewTips()), null, null);
     }
@@ -228,7 +250,7 @@ public class QuestionService {
         String backText = required(request.backText(), "Back text is required");
         return new ValidatedQuestion(QuestionType.FLASHCARD,
                 trimToNull(request.questionText()) == null ? frontText : trimToNull(request.questionText()),
-                backText, List.of(), null, null, List.of(), List.of(), List.of(),
+                backText, List.of(), null, null, List.of(), null, List.of(), List.of(), List.of(),
                 cleanList(request.relatedTopics()), cleanList(request.interviewTips()), frontText, backText);
     }
 
@@ -237,19 +259,20 @@ public class QuestionService {
         if (question.getReviewStatus() != QuestionReviewStatus.ACTIVE) {
             throw new IllegalArgumentException("Only active questions can be reviewed");
         }
-        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE
-                && trimToNull(request.selectedAnswer()) != null
-                && question.getOptionsJson() != null
-                && parseJson(question.getOptionsJson()).stream().noneMatch(option -> option.equals(request.selectedAnswer().trim()))) {
-            throw new IllegalArgumentException("Selected answer must be one of the options");
+        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE) {
+            List<String> selected = selectedAnswers(request);
+            if (!selected.isEmpty() && !parseJson(question.getOptionsJson()).isEmpty()
+                    && selected.stream().map(this::key).anyMatch(answer -> !normalizedSet(parseJson(question.getOptionsJson())).contains(answer))) {
+                throw new IllegalArgumentException("Selected answer must be one of the options");
+            }
         }
     }
 
     private Boolean resolveCorrect(Question question, QuestionReviewRequest request) {
         if (request.isCorrect() != null) return request.isCorrect();
-        String selectedAnswer = trimToNull(request.selectedAnswer());
-        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE && selectedAnswer != null) {
-            return Objects.equals(selectedAnswer, question.getCorrectAnswer());
+        List<String> selected = selectedAnswers(request);
+        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE && !selected.isEmpty()) {
+            return choiceEvaluator.evaluate(parseJson(question.getOptionsJson()), correctAnswers(question), selected).fullyCorrect();
         }
         return null;
     }
@@ -257,7 +280,7 @@ public class QuestionService {
     private QuestionResponse response(Question question) {
         List<String> gradingCriteria = parseJson(question.getGradingCriteria());
         List<String> keyPoints = parseJson(question.getKeyPointsJson());
-        return QuestionResponse.from(question, parseJson(question.getOptionsJson()), gradingCriteria,
+        return QuestionResponse.from(question, parseJson(question.getOptionsJson()), correctAnswers(question), gradingCriteria,
                 keyPoints.isEmpty() ? gradingCriteria : keyPoints,
                 parseJson(question.getCommonMistakesJson()),
                 parseJson(question.getRelatedTopicsJson()),
@@ -267,6 +290,31 @@ public class QuestionService {
     private List<String> cleanList(List<String> values) {
         if (values == null) return List.of();
         return values.stream().map(this::trimToNull).filter(Objects::nonNull).toList();
+    }
+
+    private List<String> selectedAnswers(QuestionReviewRequest request) {
+        List<String> selected = cleanList(request.selectedAnswers());
+        if (selected.isEmpty() && trimToNull(request.selectedAnswer()) != null) selected = List.of(trimToNull(request.selectedAnswer()));
+        return selected;
+    }
+
+    private List<String> correctAnswers(Question question) {
+        List<String> answers = parseJson(question.getCorrectAnswersJson());
+        if (answers.isEmpty() && trimToNull(question.getCorrectAnswer()) != null) return List.of(trimToNull(question.getCorrectAnswer()));
+        return answers;
+    }
+
+    private void ensureNoDuplicates(List<String> values, String message) {
+        Set<String> keys = normalizedSet(values);
+        if (keys.size() != values.size()) throw new IllegalArgumentException(message);
+    }
+
+    private Set<String> normalizedSet(List<String> values) {
+        return values.stream().map(this::key).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private String key(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
     private String required(String value, String message) {
@@ -305,7 +353,9 @@ public class QuestionService {
             String questionText,
             String answer,
             List<String> options,
+            ChoiceMode choiceMode,
             String correctAnswer,
+            List<String> correctAnswers,
             String sampleAnswer,
             List<String> gradingCriteria,
             List<String> keyPoints,

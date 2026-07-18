@@ -9,6 +9,8 @@ public record QuestionReviewRequest(
 
         String selectedAnswer,
 
+        java.util.List<String> selectedAnswers,
+
         String userAnswer,
 
         Boolean isCorrect

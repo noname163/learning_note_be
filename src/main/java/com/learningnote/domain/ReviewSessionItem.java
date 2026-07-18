@@ -37,6 +37,9 @@ public class ReviewSessionItem {
     @Column(name = "selected_answer")
     private String selectedAnswer;
 
+    @Column(name = "selected_answers_json")
+    private String selectedAnswersJson;
+
     @Column(name = "user_answer")
     private String userAnswer;
 
@@ -74,8 +77,13 @@ public class ReviewSessionItem {
     }
 
     public void answer(String selectedAnswer, String userAnswer, Boolean correct, ReviewRating reviewResult) {
+        answer(selectedAnswer, null, userAnswer, correct, reviewResult);
+    }
+
+    public void answer(String selectedAnswer, String selectedAnswersJson, String userAnswer, Boolean correct, ReviewRating reviewResult) {
         this.status = ReviewSessionItemStatus.ANSWERED;
         this.selectedAnswer = selectedAnswer;
+        this.selectedAnswersJson = selectedAnswersJson;
         this.userAnswer = userAnswer;
         this.correct = correct;
         this.reviewResult = reviewResult;
@@ -87,7 +95,12 @@ public class ReviewSessionItem {
     }
 
     public void revise(String selectedAnswer, String userAnswer, Boolean correct, ReviewRating reviewResult) {
+        revise(selectedAnswer, null, userAnswer, correct, reviewResult);
+    }
+
+    public void revise(String selectedAnswer, String selectedAnswersJson, String userAnswer, Boolean correct, ReviewRating reviewResult) {
         this.selectedAnswer = selectedAnswer;
+        this.selectedAnswersJson = selectedAnswersJson;
         this.userAnswer = userAnswer;
         this.correct = correct;
         this.reviewResult = reviewResult;
@@ -96,7 +109,12 @@ public class ReviewSessionItem {
     }
 
     public void draft(String selectedAnswer, String userAnswer, ReviewRating reviewResult) {
+        draft(selectedAnswer, null, userAnswer, reviewResult);
+    }
+
+    public void draft(String selectedAnswer, String selectedAnswersJson, String userAnswer, ReviewRating reviewResult) {
         this.selectedAnswer = selectedAnswer;
+        this.selectedAnswersJson = selectedAnswersJson;
         this.userAnswer = userAnswer;
         this.reviewResult = reviewResult;
         this.answerDraft = userAnswer != null ? userAnswer : selectedAnswer;
@@ -124,6 +142,7 @@ public class ReviewSessionItem {
     public ReviewSessionItemStatus getStatus() { return status; }
     public int getPosition() { return position; }
     public String getSelectedAnswer() { return selectedAnswer; }
+    public String getSelectedAnswersJson() { return selectedAnswersJson; }
     public String getUserAnswer() { return userAnswer; }
     public Boolean getCorrect() { return correct; }
     public ReviewRating getReviewResult() { return reviewResult; }

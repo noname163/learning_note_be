@@ -41,8 +41,10 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -56,11 +58,12 @@ public class LearnSessionService {
     private final ReviewSessionItemRepository items;
     private final QuestionReviewLogRepository reviewLogs;
     private final ObjectMapper objectMapper;
+    private final MultipleChoiceAnswerEvaluator choiceEvaluator;
 
     public LearnSessionService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes,
                                QuestionRepository questions, ReviewSessionRepository sessions,
                                ReviewSessionItemRepository items, QuestionReviewLogRepository reviewLogs,
-                               ObjectMapper objectMapper) {
+                               ObjectMapper objectMapper, MultipleChoiceAnswerEvaluator choiceEvaluator) {
         this.currentUser = currentUser;
         this.topics = topics;
         this.notes = notes;
@@ -69,6 +72,7 @@ public class LearnSessionService {
         this.items = items;
         this.reviewLogs = reviewLogs;
         this.objectMapper = objectMapper;
+        this.choiceEvaluator = choiceEvaluator;
     }
 
     public ReviewSessionResponse create(LearnSessionRequest request) {
@@ -142,8 +146,8 @@ public class LearnSessionService {
         Boolean correct = resolveCorrect(question, request);
         if (session.isApplySpacedRepetition()) question.review(rating);
         reviewLogs.save(new QuestionReviewLog(question, user, session, rating,
-                trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), correct));
-        item.answer(trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), correct, rating);
+                firstSelectedAnswer(request), toJson(selectedAnswers(request)), trimToNull(request.userAnswer()), correct));
+        item.answer(firstSelectedAnswer(request), toJson(selectedAnswers(request)), trimToNull(request.userAnswer()), correct, rating);
         session.moveTo(item.getPosition());
         session.recalculateProgress();
         return response(session);
@@ -163,10 +167,10 @@ public class LearnSessionService {
         }
         ReviewRating rating = resolveRating(question, request);
         Boolean correct = resolveCorrect(question, request);
-        item.revise(trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), correct, rating);
+        item.revise(firstSelectedAnswer(request), toJson(selectedAnswers(request)), trimToNull(request.userAnswer()), correct, rating);
         if (session.isApplySpacedRepetition()) question.applyReviewSchedule(rating);
         reviewLogs.save(new QuestionReviewLog(question, user, session, rating,
-                trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), correct, true, item.getAnswerVersion()));
+                firstSelectedAnswer(request), toJson(selectedAnswers(request)), trimToNull(request.userAnswer()), correct, true, item.getAnswerVersion()));
         session.moveTo(item.getPosition());
         session.recalculateProgress();
         return response(session);
@@ -181,7 +185,7 @@ public class LearnSessionService {
         if (item.getStatus() == ReviewSessionItemStatus.ARCHIVED) throw new IllegalArgumentException("Archived items cannot be drafted");
         if (item.getStatus() == ReviewSessionItemStatus.ANSWERED) throw new IllegalArgumentException("Use edit answer for answered items");
         ReviewRating rating = request.reviewResult() == null ? request.rating() : request.reviewResult();
-        item.draft(trimToNull(request.selectedAnswer()), trimToNull(request.userAnswer()), rating);
+        item.draft(firstSelectedAnswer(request), toJson(selectedAnswers(request)), trimToNull(request.userAnswer()), rating);
         session.moveTo(item.getPosition());
         session.recalculateProgress();
         return response(session);
@@ -226,7 +230,7 @@ public class LearnSessionService {
         ReviewSession session = session(currentUser.user(), sessionId);
         ReviewSessionItem item = items.findBySessionAndId(session, itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Session item not found"));
-        return ReviewSessionItemResponse.from(item, response(item.getQuestion()));
+        return ReviewSessionItemResponse.from(item, response(item.getQuestion()), parseJson(item.getSelectedAnswersJson()));
     }
 
     public ReviewSessionResponse finish(long sessionId) {
@@ -348,13 +352,13 @@ public class LearnSessionService {
 
     private Boolean resolveCorrect(Question question, LearnSessionAnswerRequest request) {
         if (request.isCorrect() != null) return request.isCorrect();
-        String selectedAnswer = trimToNull(request.selectedAnswer());
-        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE && selectedAnswer != null) {
+        List<String> selected = selectedAnswers(request);
+        if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE && !selected.isEmpty()) {
             if (!parseJson(question.getOptionsJson()).isEmpty()
-                    && parseJson(question.getOptionsJson()).stream().noneMatch(option -> option.equals(selectedAnswer))) {
+                    && selected.stream().map(this::key).anyMatch(answer -> !normalizedSet(parseJson(question.getOptionsJson())).contains(answer))) {
                 throw new IllegalArgumentException("Selected answer must be one of the options");
             }
-            return Objects.equals(selectedAnswer, question.getCorrectAnswer());
+            return choiceEvaluator.evaluate(parseJson(question.getOptionsJson()), correctAnswers(question), selected).fullyCorrect();
         }
         return null;
     }
@@ -362,7 +366,7 @@ public class LearnSessionService {
     private ReviewRating resolveRating(Question question, LearnSessionAnswerRequest request) {
         ReviewRating rating = request.reviewResult() == null ? request.rating() : request.reviewResult();
         if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE) {
-            if (trimToNull(request.selectedAnswer()) == null) throw new IllegalArgumentException("Selected answer is required");
+            if (selectedAnswers(request).isEmpty()) throw new IllegalArgumentException("Selected answer is required");
             if (rating == null) return Boolean.TRUE.equals(resolveCorrect(question, request)) ? ReviewRating.GOOD : ReviewRating.AGAIN;
             return rating;
         }
@@ -380,7 +384,7 @@ public class LearnSessionService {
     private QuestionResponse response(Question question) {
         List<String> gradingCriteria = parseJson(question.getGradingCriteria());
         List<String> keyPoints = parseJson(question.getKeyPointsJson());
-        return QuestionResponse.from(question, parseJson(question.getOptionsJson()), gradingCriteria,
+        return QuestionResponse.from(question, parseJson(question.getOptionsJson()), correctAnswers(question), gradingCriteria,
                 keyPoints.isEmpty() ? gradingCriteria : keyPoints,
                 parseJson(question.getCommonMistakesJson()),
                 parseJson(question.getRelatedTopicsJson()),
@@ -394,6 +398,40 @@ public class LearnSessionService {
         } catch (JsonProcessingException e) {
             return List.of();
         }
+    }
+
+    private List<String> selectedAnswers(LearnSessionAnswerRequest request) {
+        List<String> selected = request.selectedAnswers() == null ? List.of() : request.selectedAnswers().stream().map(this::trimToNull).filter(Objects::nonNull).toList();
+        if (selected.isEmpty() && trimToNull(request.selectedAnswer()) != null) selected = List.of(trimToNull(request.selectedAnswer()));
+        return selected;
+    }
+
+    private String firstSelectedAnswer(LearnSessionAnswerRequest request) {
+        List<String> selected = selectedAnswers(request);
+        return selected.isEmpty() ? null : selected.get(0);
+    }
+
+    private List<String> correctAnswers(Question question) {
+        List<String> answers = parseJson(question.getCorrectAnswersJson());
+        if (answers.isEmpty() && trimToNull(question.getCorrectAnswer()) != null) return List.of(trimToNull(question.getCorrectAnswer()));
+        return answers;
+    }
+
+    private String toJson(List<String> values) {
+        if (values == null || values.isEmpty()) return null;
+        try {
+            return objectMapper.writeValueAsString(values);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Invalid selected answers");
+        }
+    }
+
+    private Set<String> normalizedSet(List<String> values) {
+        return values.stream().map(this::key).collect(Collectors.toSet());
+    }
+
+    private String key(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
     private String trimToNull(String value) {
