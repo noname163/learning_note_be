@@ -40,6 +40,9 @@ public class QuestionReviewLog {
     @Column(name = "selected_answer")
     private String selectedAnswer;
 
+    @Column(name = "selected_answers_json")
+    private String selectedAnswersJson;
+
     @Column(name = "user_answer")
     private String userAnswer;
 
@@ -62,19 +65,36 @@ public class QuestionReviewLog {
         this(question, user, null, reviewResult, selectedAnswer, userAnswer, correct);
     }
 
+    public QuestionReviewLog(Question question, User user, ReviewRating reviewResult,
+                             String selectedAnswer, String selectedAnswersJson, String userAnswer, Boolean correct) {
+        this(question, user, null, reviewResult, selectedAnswer, selectedAnswersJson, userAnswer, correct);
+    }
+
     public QuestionReviewLog(Question question, User user, ReviewSession session, ReviewRating reviewResult,
                              String selectedAnswer, String userAnswer, Boolean correct) {
         this(question, user, session, reviewResult, selectedAnswer, userAnswer, correct, false, 1);
     }
 
     public QuestionReviewLog(Question question, User user, ReviewSession session, ReviewRating reviewResult,
+                             String selectedAnswer, String selectedAnswersJson, String userAnswer, Boolean correct) {
+        this(question, user, session, reviewResult, selectedAnswer, selectedAnswersJson, userAnswer, correct, false, 1);
+    }
+
+    public QuestionReviewLog(Question question, User user, ReviewSession session, ReviewRating reviewResult,
                              String selectedAnswer, String userAnswer, Boolean correct,
+                             boolean revision, int answerVersion) {
+        this(question, user, session, reviewResult, selectedAnswer, null, userAnswer, correct, revision, answerVersion);
+    }
+
+    public QuestionReviewLog(Question question, User user, ReviewSession session, ReviewRating reviewResult,
+                             String selectedAnswer, String selectedAnswersJson, String userAnswer, Boolean correct,
                              boolean revision, int answerVersion) {
         this.question = question;
         this.user = user;
         this.session = session;
         this.reviewResult = reviewResult;
         this.selectedAnswer = selectedAnswer;
+        this.selectedAnswersJson = selectedAnswersJson;
         this.userAnswer = userAnswer;
         this.correct = correct;
         this.revision = revision;

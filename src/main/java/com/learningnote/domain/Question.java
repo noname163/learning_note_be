@@ -49,6 +49,13 @@ public class Question extends BaseEntity {
     @Column(name = "correct_answer")
     private String correctAnswer;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "choice_mode")
+    private ChoiceMode choiceMode;
+
+    @Column(name = "correct_answers_json")
+    private String correctAnswersJson;
+
     @Column(name = "sample_answer")
     private String sampleAnswer;
 
@@ -136,7 +143,8 @@ public class Question extends BaseEntity {
     }
 
     public void update(QuestionType questionType, String questionText, String answer, String optionsJson,
-                       String correctAnswer, String sampleAnswer, String explanation, String gradingCriteria,
+                       ChoiceMode choiceMode, String correctAnswer, String correctAnswersJson,
+                       String sampleAnswer, String explanation, String gradingCriteria,
                        String keyPointsJson, String commonMistakesJson, String relatedTopicsJson,
                        String interviewTipsJson, String frontText, String backText, String hint, QuestionDifficulty difficulty,
                        LocalDate nextReviewDate) {
@@ -144,7 +152,9 @@ public class Question extends BaseEntity {
         this.questionText = questionText;
         this.answer = answer;
         this.optionsJson = optionsJson;
+        this.choiceMode = choiceMode;
         this.correctAnswer = correctAnswer;
+        this.correctAnswersJson = correctAnswersJson;
         this.sampleAnswer = sampleAnswer;
         this.explanation = explanation;
         this.gradingCriteria = gradingCriteria;
@@ -205,6 +215,8 @@ public class Question extends BaseEntity {
     public QuestionType getQuestionType() { return questionType; }
     public String getOptionsJson() { return optionsJson; }
     public String getCorrectAnswer() { return correctAnswer; }
+    public ChoiceMode getChoiceMode() { return choiceMode; }
+    public String getCorrectAnswersJson() { return correctAnswersJson; }
     public String getSampleAnswer() { return sampleAnswer; }
     public String getExplanation() { return explanation; }
     public String getGradingCriteria() { return gradingCriteria; }

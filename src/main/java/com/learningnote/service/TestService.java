@@ -1,6 +1,7 @@
 package com.learningnote.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learningnote.api.ResourceNotFoundException;
 import com.learningnote.api.dto.QuestionResponse;
@@ -35,8 +36,10 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 @Transactional
@@ -50,15 +53,18 @@ public class TestService {
     private final TestRepository tests;
     private final TestItemRepository items;
     private final ObjectMapper objectMapper;
+    private final MultipleChoiceAnswerEvaluator choiceEvaluator;
 
     public TestService(CurrentUserService currentUser, TopicRepository topics, QuestionRepository questions,
-                       TestRepository tests, TestItemRepository items, ObjectMapper objectMapper) {
+                       TestRepository tests, TestItemRepository items, ObjectMapper objectMapper,
+                       MultipleChoiceAnswerEvaluator choiceEvaluator) {
         this.currentUser = currentUser;
         this.topics = topics;
         this.questions = questions;
         this.tests = tests;
         this.items = items;
         this.objectMapper = objectMapper;
+        this.choiceEvaluator = choiceEvaluator;
     }
 
     public TestResponse create(TestCreateRequest request) {
@@ -116,22 +122,28 @@ public class TestService {
         TestItem item = items.findByIdAndTest(itemId, test)
                 .orElseThrow(() -> new ResourceNotFoundException("Test item not found"));
         Question question = item.getQuestion();
-        String selectedAnswer = trimToNull(request.selectedAnswer());
+        List<String> selectedAnswers = selectedAnswers(request);
+        String selectedAnswer = selectedAnswers.isEmpty() ? null : selectedAnswers.get(0);
         String userAnswer = trimToNull(request.userAnswer());
         SelfRating selfRating = request.selfRating();
         Boolean correct = null;
         BigDecimal itemScore;
 
         if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE) {
-            if (selectedAnswer == null) throw new IllegalArgumentException("Selected answer is required");
-            correct = Objects.equals(selectedAnswer, question.getCorrectAnswer());
-            itemScore = correct ? BigDecimal.ONE : BigDecimal.ZERO;
+            if (selectedAnswers.isEmpty()) throw new IllegalArgumentException("Selected answer is required");
+            if (!parseList(question.getOptionsJson()).isEmpty()
+                    && selectedAnswers.stream().map(this::key).anyMatch(answer -> !normalizedSet(parseList(question.getOptionsJson())).contains(answer))) {
+                throw new IllegalArgumentException("Selected answer must be one of the options");
+            }
+            ChoiceEvaluationResult evaluation = choiceEvaluator.evaluate(parseList(question.getOptionsJson()), correctAnswers(question), selectedAnswers);
+            correct = evaluation.fullyCorrect();
+            itemScore = evaluation.score();
         } else {
             if (selfRating == null) throw new IllegalArgumentException("Self rating is required");
             itemScore = pointsFor(selfRating);
         }
 
-        item.answer(selectedAnswer, userAnswer, correct, selfRating, itemScore.setScale(2, RoundingMode.HALF_UP));
+        item.answer(selectedAnswer, toJson(selectedAnswers), userAnswer, correct, selfRating, itemScore.setScale(2, RoundingMode.HALF_UP));
         return itemResponse(item);
     }
 
@@ -272,12 +284,13 @@ public class TestService {
         List<String> keyPoints = parseList(question.getKeyPointsJson());
         QuestionResponse questionResponse = QuestionResponse.from(question,
                 parseList(question.getOptionsJson()),
+                correctAnswers(question),
                 gradingCriteria,
                 keyPoints.isEmpty() ? gradingCriteria : keyPoints,
                 parseList(question.getCommonMistakesJson()),
                 parseList(question.getRelatedTopicsJson()),
                 parseList(question.getInterviewTipsJson()));
-        return TestItemResponse.from(item, questionResponse);
+        return TestItemResponse.from(item, questionResponse, parseList(item.getSelectedAnswersJson()));
     }
 
     private List<String> parseList(String raw) {
@@ -287,6 +300,35 @@ public class TestService {
         } catch (Exception e) {
             return new ArrayList<>(new LinkedHashSet<>(List.of(raw.split("\\r?\\n"))));
         }
+    }
+
+    private List<String> selectedAnswers(TestAnswerRequest request) {
+        List<String> selected = request.selectedAnswers() == null ? List.of() : request.selectedAnswers().stream().map(this::trimToNull).filter(Objects::nonNull).toList();
+        if (selected.isEmpty() && trimToNull(request.selectedAnswer()) != null) selected = List.of(trimToNull(request.selectedAnswer()));
+        return selected;
+    }
+
+    private List<String> correctAnswers(Question question) {
+        List<String> answers = parseList(question.getCorrectAnswersJson());
+        if (answers.isEmpty() && trimToNull(question.getCorrectAnswer()) != null) return List.of(trimToNull(question.getCorrectAnswer()));
+        return answers;
+    }
+
+    private String toJson(List<String> values) {
+        if (values == null || values.isEmpty()) return null;
+        try {
+            return objectMapper.writeValueAsString(values);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Invalid selected answers");
+        }
+    }
+
+    private Set<String> normalizedSet(List<String> values) {
+        return values.stream().map(this::key).collect(java.util.stream.Collectors.toSet());
+    }
+
+    private String key(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
     private LearningTest test(User user, long testId) {

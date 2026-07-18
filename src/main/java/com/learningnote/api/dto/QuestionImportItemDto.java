@@ -1,6 +1,7 @@
 package com.learningnote.api.dto;
 
 import com.learningnote.domain.QuestionDifficulty;
+import com.learningnote.domain.ChoiceMode;
 import com.learningnote.domain.QuestionType;
 
 import java.util.List;
@@ -12,7 +13,9 @@ public record QuestionImportItemDto(
         QuestionDifficulty difficulty,
         String questionText,
         List<String> options,
+        ChoiceMode choiceMode,
         String correctAnswer,
+        List<String> correctAnswers,
         String explanation,
         String sampleAnswer,
         List<String> gradingCriteria,

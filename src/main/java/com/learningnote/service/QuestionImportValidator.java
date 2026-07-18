@@ -1,6 +1,7 @@
 package com.learningnote.service;
 
 import com.learningnote.api.dto.QuestionImportItemDto;
+import com.learningnote.domain.ChoiceMode;
 import com.learningnote.domain.QuestionType;
 import org.springframework.stereotype.Component;
 
@@ -31,7 +32,9 @@ public class QuestionImportValidator {
                 item.difficulty(),
                 trim(item.questionText()),
                 clean(item.options()),
+                item.choiceMode(),
                 trim(item.correctAnswer()),
+                clean(item.correctAnswers()),
                 trim(item.explanation()),
                 trim(item.sampleAnswer()),
                 clean(item.gradingCriteria()),
@@ -49,12 +52,20 @@ public class QuestionImportValidator {
 
     private void validateMultipleChoice(QuestionImportItemDto item, List<String> errors) {
         List<String> options = clean(item.options());
-        String correctAnswer = trim(item.correctAnswer());
+        ChoiceMode mode = item.choiceMode() == null ? ChoiceMode.SINGLE : item.choiceMode();
+        List<String> correctAnswers = clean(item.correctAnswers());
+        if (correctAnswers.isEmpty() && trim(item.correctAnswer()) != null) correctAnswers = List.of(trim(item.correctAnswer()));
         if (blank(item.questionText())) errors.add("questionText is required");
         if (options.size() < 2) errors.add("options must contain at least 2 answers");
-        if (correctAnswer == null) errors.add("correctAnswer is required");
-        else if (options.stream().noneMatch(option -> option.equals(correctAnswer))) {
-            errors.add("correctAnswer must be one of options");
+        if (correctAnswers.isEmpty()) errors.add("correctAnswers is required");
+        else if (correctAnswers.stream().anyMatch(answer -> options.stream().noneMatch(option -> option.equals(answer)))) {
+            errors.add("correctAnswers must be one of options");
+        }
+        if (mode == ChoiceMode.SINGLE && correctAnswers.size() != 1) {
+            errors.add("questions.validation.singleChoiceRequiresOneAnswer");
+        }
+        if (mode == ChoiceMode.MULTIPLE && correctAnswers.size() < 2) {
+            errors.add("questions.validation.multipleChoiceRequiresMultipleAnswers");
         }
     }
 

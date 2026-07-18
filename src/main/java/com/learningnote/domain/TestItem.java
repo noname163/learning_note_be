@@ -25,6 +25,9 @@ public class TestItem extends BaseEntity {
     @Column(name = "selected_answer")
     private String selectedAnswer;
 
+    @Column(name = "selected_answers_json")
+    private String selectedAnswersJson;
+
     @Column(name = "is_correct")
     private Boolean correct;
 
@@ -46,7 +49,12 @@ public class TestItem extends BaseEntity {
     }
 
     public void answer(String selectedAnswer, String userAnswer, Boolean correct, SelfRating selfRating, BigDecimal score) {
+        answer(selectedAnswer, null, userAnswer, correct, selfRating, score);
+    }
+
+    public void answer(String selectedAnswer, String selectedAnswersJson, String userAnswer, Boolean correct, SelfRating selfRating, BigDecimal score) {
         this.selectedAnswer = selectedAnswer;
+        this.selectedAnswersJson = selectedAnswersJson;
         this.userAnswer = userAnswer;
         this.correct = correct;
         this.selfRating = selfRating;
@@ -59,6 +67,7 @@ public class TestItem extends BaseEntity {
     public int getPosition() { return position; }
     public String getUserAnswer() { return userAnswer; }
     public String getSelectedAnswer() { return selectedAnswer; }
+    public String getSelectedAnswersJson() { return selectedAnswersJson; }
     public Boolean getCorrect() { return correct; }
     public SelfRating getSelfRating() { return selfRating; }
     public BigDecimal getScore() { return score; }

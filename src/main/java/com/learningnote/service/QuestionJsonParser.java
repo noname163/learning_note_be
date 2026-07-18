@@ -29,7 +29,11 @@ public class QuestionJsonParser {
                         item.difficulty(),
                         item.questionText(),
                         item.options() == null ? List.of() : item.options(),
+                        item.choiceMode(),
                         item.correctAnswer(),
+                        item.correctAnswers() == null || item.correctAnswers().isEmpty()
+                                ? (item.correctAnswer() == null ? List.of() : List.of(item.correctAnswer()))
+                                : item.correctAnswers(),
                         item.explanation(),
                         item.sampleAnswer(),
                         item.gradingCriteria() == null ? List.of() : item.gradingCriteria(),

@@ -1,6 +1,7 @@
 package com.learningnote.service;
 
 import com.learningnote.api.dto.QuestionImportItemDto;
+import com.learningnote.domain.ChoiceMode;
 import com.learningnote.domain.QuestionDifficulty;
 import com.learningnote.domain.QuestionType;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,11 @@ import java.util.Map;
 @Component
 public class QuestionCsvParser {
     private static final List<String> HEADERS = List.of(
+            "questionType", "choiceMode", "difficulty", "questionText", "options", "correctAnswers", "explanation",
+            "sampleAnswer", "gradingCriteria", "keyPoints", "commonMistakes", "relatedTopics", "interviewTips",
+            "frontText", "backText", "hint", "tags"
+    );
+    private static final List<String> LEGACY_HEADERS = List.of(
             "questionType", "difficulty", "questionText", "options", "correctAnswer", "explanation",
             "sampleAnswer", "gradingCriteria", "keyPoints", "commonMistakes", "relatedTopics", "interviewTips",
             "frontText", "backText", "hint", "tags"
@@ -32,16 +38,17 @@ public class QuestionCsvParser {
         List<List<String>> rows = parseRows(content);
         if (rows.isEmpty()) return List.of();
         List<String> header = rows.get(0).stream().map(String::trim).toList();
-        if (!header.equals(HEADERS)) {
+        if (!header.equals(HEADERS) && !header.equals(LEGACY_HEADERS)) {
             throw new IllegalArgumentException("CSV header does not match the question import template");
         }
+        List<String> headers = header.equals(HEADERS) ? HEADERS : LEGACY_HEADERS;
         List<QuestionImportItemDto> items = new ArrayList<>();
         for (int i = 1; i < rows.size(); i++) {
             List<String> row = rows.get(i);
             if (row.stream().allMatch(value -> value == null || value.isBlank())) continue;
             Map<String, String> values = new HashMap<>();
-            for (int j = 0; j < HEADERS.size(); j++) {
-                values.put(HEADERS.get(j), j < row.size() ? row.get(j) : "");
+            for (int j = 0; j < headers.size(); j++) {
+                values.put(headers.get(j), j < row.size() ? row.get(j) : "");
             }
             items.add(new QuestionImportItemDto(
                     i + 1,
@@ -50,7 +57,9 @@ public class QuestionCsvParser {
                     enumValue(QuestionDifficulty.class, values.get("difficulty")),
                     blankToNull(values.get("questionText")),
                     split(values.get("options")),
+                    enumValue(ChoiceMode.class, values.get("choiceMode")) == null ? ChoiceMode.SINGLE : enumValue(ChoiceMode.class, values.get("choiceMode")),
                     blankToNull(values.get("correctAnswer")),
+                    split(values.get("correctAnswers")).isEmpty() ? split(values.get("correctAnswer")) : split(values.get("correctAnswers")),
                     blankToNull(values.get("explanation")),
                     blankToNull(values.get("sampleAnswer")),
                     split(values.get("gradingCriteria")),
