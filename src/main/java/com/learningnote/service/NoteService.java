@@ -37,14 +37,16 @@ public class NoteService {
     private final TagService tagService;
     private final ObjectMapper objectMapper;
     private final TemplateService templateService;
+    private final EditorContentSanitizationService editorContentSanitizationService;
 
-    public NoteService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes, TagService tagService, ObjectMapper objectMapper, TemplateService templateService) {
+    public NoteService(CurrentUserService currentUser, TopicRepository topics, NoteRepository notes, TagService tagService, ObjectMapper objectMapper, TemplateService templateService, EditorContentSanitizationService editorContentSanitizationService) {
         this.currentUser = currentUser;
         this.topics = topics;
         this.notes = notes;
         this.tagService = tagService;
         this.objectMapper = objectMapper;
         this.templateService = templateService;
+        this.editorContentSanitizationService = editorContentSanitizationService;
     }
 
     public Page<NoteResponse> search(String q, Long topicId, Long tagId, NoteDifficulty difficulty, Pageable pageable) {
@@ -59,14 +61,20 @@ public class NoteService {
         User user = currentUser.user();
         LearningTopic topic = topic(request.topicId());
         Note note = new Note(user, topic, request.title().trim());
-        note.update(topic, request.title().trim(), request.content(), request.difficulty(), request.sourceUrl(), request.summary());
+        note.update(topic, request.title().trim(),
+                editorContentSanitizationService.validate(request.contentEditorType(), request.content()), request.contentEditorType(),
+                request.difficulty(), request.sourceUrl(),
+                editorContentSanitizationService.validate(request.summaryEditorType(), request.summary()), request.summaryEditorType());
         note.setTags(tagService.findOrCreateAll(user, request.tags()));
         return NoteResponse.from(notes.save(note));
     }
 
     public NoteResponse update(long noteId, NoteRequest request) {
         Note note = note(noteId);
-        note.update(topic(request.topicId()), request.title().trim(), request.content(), request.difficulty(), request.sourceUrl(), request.summary());
+        note.update(topic(request.topicId()), request.title().trim(),
+                editorContentSanitizationService.validate(request.contentEditorType(), request.content()), request.contentEditorType(),
+                request.difficulty(), request.sourceUrl(),
+                editorContentSanitizationService.validate(request.summaryEditorType(), request.summary()), request.summaryEditorType());
         note.setTags(tagService.findOrCreateAll(currentUser.user(), request.tags()));
         return NoteResponse.from(note);
     }
