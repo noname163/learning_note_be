@@ -19,6 +19,61 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Require runtime database and signing configuration in packaged JAR
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          config = Path("src/main/resources/application.yml")
+          body = config.read_text()
+          for key in ("DATABASE_URL", "DATABASE_USERNAME", "DATABASE_PASSWORD", "JWT_SECRET"):
+              body, count = re.subn(r"\$\{" + key + r":[^}\n]*\}", "${" + key + "}", body)
+              if count != 1:
+                  raise SystemExit(f"Review packaged configuration for {key}")
+          config.write_text(body)
+          PY
       - run: mvn --batch-mode --no-transfer-progress verify -DfailIfNoTests=true
         env:
+          DATABASE_URL: jdbc:postgresql://localhost/test
+          DATABASE_USERNAME: test
+          DATABASE_PASSWORD: test
+          JWT_SECRET: temporary-test-only-key-with-at-least-32-bytes
           LOG_PATH: ${{ runner.temp }}/learning-note-logs
+      - name: Package checked build output
+        if: github.event_name == 'push'
+        run: |
+          out="$RUNNER_TEMP/package"
+          mkdir "$out"
+          file="learning-note-be-$GITHUB_SHA.jar"
+          shopt -s nullglob
+          jars=(target/*.jar)
+          test "${#jars[@]}" -eq 1
+          unzip -p "${jars[0]}" META-INF/MANIFEST.MF | grep -q '^Start-Class: '
+          python3 - "${jars[0]}" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as jar:
+              prefix = "BOOT-INF/classes/"
+              resources = {p[len(prefix):] for p in jar.namelist() if p.startswith(prefix) and not p.endswith(("/", ".class"))}
+              expected = {"application.yml", "logback-spring.xml", "messages.properties", "messages_vi.properties", "db/migration/V1__initial_schema.sql"}
+              if resources != expected:
+                  raise SystemExit("Review changed application resources before packaging")
+          PY
+          cp "${jars[0]}" "$out/$file"
+          cd "$out"
+          sha256sum "$file" > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: learning-note-be-${{ github.sha }}
+          path: ${{ runner.temp }}/package/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: learning-note-be-${{ github.sha }}
+          path: ${{ runner.temp }}/downloaded/
+      - name: Verify downloaded payload
+        if: github.event_name == 'push'
+        working-directory: ${{ runner.temp }}/downloaded
+        run: sha256sum --check SHA256SUMS
