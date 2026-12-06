@@ -20,3 +20,5 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: mvn --batch-mode --no-transfer-progress verify -DfailIfNoTests=true
+        env:
+          LOG_PATH: ${{ runner.temp }}/learning-note-logs
